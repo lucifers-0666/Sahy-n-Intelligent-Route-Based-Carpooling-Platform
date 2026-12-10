@@ -1812,10 +1812,26 @@ exports.getCorridorTelemetry = async (req, res, next) => {
         : 'Driver';
 
       const lastLoc = ride.lastLocation || ride.currentLocation || null;
-      const lastTelemetryAt = lastLoc?.updatedAt || ride.updatedAt || null;
+      const hasValidLocation = Boolean(
+        lastLoc &&
+          Number.isFinite(lastLoc.latitude) &&
+          Number.isFinite(lastLoc.longitude)
+      );
+      const lastTelemetryAt = hasValidLocation
+        ? (lastLoc.updatedAt || lastLoc.timestamp || null)
+        : null;
       const ageSeconds = lastTelemetryAt
         ? Math.max(0, Math.round((Date.now() - new Date(lastTelemetryAt).getTime()) / 1000))
         : null;
+
+      let speedKmh = null;
+      if (hasValidLocation) {
+        if (lastLoc.speedKmh != null && Number.isFinite(lastLoc.speedKmh)) {
+          speedKmh = Math.round(lastLoc.speedKmh);
+        } else if (lastLoc.speed != null && Number.isFinite(lastLoc.speed)) {
+          speedKmh = Math.round(lastLoc.speed * 3.6);
+        }
+      }
 
       return {
         rideId: ride._id,
@@ -1835,16 +1851,22 @@ exports.getCorridorTelemetry = async (req, res, next) => {
           lat: ride.destination?.latitude ?? ride.destination?.point?.coordinates?.[1] ?? null,
           lng: ride.destination?.longitude ?? ride.destination?.point?.coordinates?.[0] ?? null,
         },
-        lastLocation: lastLoc && lastLoc.latitude != null && lastLoc.longitude != null
+        lastLocation: hasValidLocation
           ? {
               lat: lastLoc.latitude,
               lng: lastLoc.longitude,
-              speedKmh: lastLoc.speed != null ? Math.round(lastLoc.speed * 3.6) : null,
+              speedKmh,
               heading: lastLoc.heading ?? null,
+              accuracyMeters: lastLoc.accuracy ?? null,
             }
           : null,
         lastTelemetryAt,
         isTelemetryFresh: ageSeconds !== null && ageSeconds <= 120,
+        telemetryState: !hasValidLocation
+          ? 'gps_unavailable'
+          : ageSeconds !== null && ageSeconds <= 120
+          ? 'fresh'
+          : 'stale',
         socketRoomActive: activeRoomIds.has(String(ride._id)),
         bookedSeats: ride.bookedSeats ?? 0,
         totalSeats: ride.totalSeats ?? 0,

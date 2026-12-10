@@ -202,7 +202,7 @@ export const CorridorMapWidget: React.FC = () => {
             />
             <h2 className="text-sm font-bold text-textMain flex items-center space-x-2">
               <Navigation className="w-4 h-4 text-forest" />
-              <span>Highway Corridor & Live Telemetry Map</span>
+              <span>Highway Corridor Schematic & Live GPS Telemetry</span>
             </h2>
           </div>
           <p className="text-xs text-textMuted mt-1">
@@ -287,48 +287,48 @@ export const CorridorMapWidget: React.FC = () => {
               <line x1="340" y1="245" x2="350" y2="350" stroke="#0B5D4B" strokeWidth="4.5" />
             </g>
 
-            {/* Real Ride Markers from Backend */}
-            {rides.map((ride) => {
-              const lat = ride.lastLocation?.lat ?? ride.origin.lat;
-              const lng = ride.lastLocation?.lng ?? ride.origin.lng;
-              const pos = projectLatLngToSvg(lat, lng);
-              const isSelected = selectedRide?.rideId === ride.rideId;
-              const isActive = ride.status === 'active' || ride.status === 'boarding';
+            {/* Real Ride GPS Markers from Backend (only plotted when actual GPS coordinates exist) */}
+            {rides
+              .filter((ride) => ride.lastLocation && ride.lastLocation.lat != null && ride.lastLocation.lng != null)
+              .map((ride) => {
+                const pos = projectLatLngToSvg(ride.lastLocation!.lat, ride.lastLocation!.lng);
+                const isSelected = selectedRide?.rideId === ride.rideId;
+                const isActive = ride.status === 'active' || ride.status === 'boarding';
 
-              return (
-                <g
-                  key={ride.rideId}
-                  className="cursor-pointer transition-transform duration-200"
-                  onClick={() => setSelectedRide(ride)}
-                >
-                  {isActive && (
+                return (
+                  <g
+                    key={ride.rideId}
+                    className="cursor-pointer transition-transform duration-200"
+                    onClick={() => setSelectedRide(ride)}
+                  >
+                    {isActive && (
+                      <circle
+                        cx={pos.x}
+                        cy={pos.y}
+                        r={isSelected ? 12 : 9}
+                        fill={ride.isTelemetryFresh ? '#3DDC97' : '#F59E0B'}
+                        opacity="0.35"
+                      />
+                    )}
                     <circle
                       cx={pos.x}
                       cy={pos.y}
-                      r={isSelected ? 12 : 9}
-                      fill={ride.isTelemetryFresh ? '#3DDC97' : '#F59E0B'}
-                      opacity="0.35"
+                      r={isSelected ? 6 : 4.5}
+                      fill={
+                        isSelected
+                          ? '#D97706'
+                          : isActive
+                          ? ride.isTelemetryFresh
+                            ? '#059669'
+                            : '#D97706'
+                          : '#64748B'
+                      }
+                      stroke="#FFFFFF"
+                      strokeWidth="1.5"
                     />
-                  )}
-                  <circle
-                    cx={pos.x}
-                    cy={pos.y}
-                    r={isSelected ? 6 : 4.5}
-                    fill={
-                      isSelected
-                        ? '#D97706'
-                        : isActive
-                        ? ride.isTelemetryFresh
-                          ? '#059669'
-                          : '#D97706'
-                        : '#64748B'
-                    }
-                    stroke="#FFFFFF"
-                    strokeWidth="1.5"
-                  />
-                </g>
-              );
-            })}
+                  </g>
+                );
+              })}
 
             {/* Corridor Landmark Nodes */}
             {HUB_LANDMARKS.map((node) => {

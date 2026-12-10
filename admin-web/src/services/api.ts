@@ -55,15 +55,6 @@ async function requestWithTimeout<T>(
     clearTimeout(timeoutId);
 
     if (!res.ok) {
-      if (res.status === 401) {
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('sahyan_admin_token');
-          localStorage.removeItem('sahyan_admin_user');
-          window.dispatchEvent(new CustomEvent('sahyan_auth_expired'));
-        }
-        throw new ApiError('Your administrative session has expired. Please sign in again.', 401);
-      }
-
       let errorMsg = `Server error (${res.status})`;
       let errorData: any = null;
       try {
@@ -72,6 +63,16 @@ async function requestWithTimeout<T>(
       } catch {
         errorMsg = res.statusText || errorMsg;
       }
+
+      if (res.status === 401 && !url.endsWith('/auth/login')) {
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('sahyan_admin_token');
+          localStorage.removeItem('sahyan_admin_user');
+          window.dispatchEvent(new CustomEvent('sahyan_auth_expired'));
+        }
+        throw new ApiError('Your administrative session has expired. Please sign in again.', 401);
+      }
+
       throw new ApiError(errorMsg, res.status, errorData);
     }
 
