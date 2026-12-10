@@ -1,6 +1,6 @@
 # Sahyān (सह्यान) — Intelligent Route-Based Carpooling Platform
 
-[![Backend Test Suite](https://img.shields.io/badge/Backend%20Tests-295%20Passed-0B5D4B?style=flat-square&logo=node.js)](backend/)
+[![Backend Test Suite](https://img.shields.io/badge/Backend%20Tests-299%20Passed-0B5D4B?style=flat-square&logo=node.js)](backend/)
 [![Frontend Test Suite](https://img.shields.io/badge/Frontend%20Tests-496%20Passed-0B5D4B?style=flat-square&logo=flutter)](frontend/)
 [![Dart Analyzer](https://img.shields.io/badge/Dart%20Analyzer-0%20Issues-brightgreen?style=flat-square&logo=dart)](frontend/)
 [![Architecture](https://img.shields.io/badge/Architecture-REST%20%2B%20Socket.IO%20%2B%20OSRM-0B5D4B?style=flat-square)](LOCATION_SETUP.md)
@@ -66,7 +66,7 @@ Sahyān_MCA_APP/
 │   │   ├── routes/            # REST API route definitions
 │   │   ├── services/          # Route Match Engine, OSRM Provider, Nominatim Service
 │   │   └── utils/             # Polyline & Geometric algorithms
-│   └── test/                  # 295 Automated Unit & Integration Tests
+│   └── test/                  # 299 Automated Unit & Integration Tests
 │
 ├── frontend/                  # Flutter Cross-Platform Mobile Application
 │   ├── lib/
@@ -96,7 +96,7 @@ npm install
 cp .env.example .env
 npm run dev
 
-# Run all 295 automated backend tests
+# Run all 299 automated backend tests
 npm test
 ```
 
@@ -119,7 +119,7 @@ flutter build apk --debug
 
 ## Verification and Test Summary
 
-- Backend Test Suite (`npm test`): 295 Passed / 0 Failed (isolated `mongodb-memory-server` and mocked Firebase Admin in test env)
+- Backend Test Suite (`npm test`): 299 Passed / 0 Failed (isolated `mongodb-memory-server` and mocked Firebase Admin in test env)
 - Frontend Test Suite (`flutter test`): 496 Passed / 0 Failed
 - Dart Analyzer (`dart analyze`): 0 Issues Found
 - Admin Web (`npm run lint` & `npm run build`): TypeScript check and Vite production bundle passed with 0 errors
