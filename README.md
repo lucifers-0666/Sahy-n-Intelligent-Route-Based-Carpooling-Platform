@@ -1,7 +1,7 @@
 # Sahyān (सह्यान) — Intelligent Route-Based Carpooling Platform
 
-[![Backend Test Suite](https://img.shields.io/badge/Backend%20Tests-203%20Passed-0B5D4B?style=flat-square&logo=node.js)](backend/)
-[![Frontend Test Suite](https://img.shields.io/badge/Frontend%20Tests-367%20Passed-0B5D4B?style=flat-square&logo=flutter)](frontend/)
+[![Backend Test Suite](https://img.shields.io/badge/Backend%20Tests-295%20Passed-0B5D4B?style=flat-square&logo=node.js)](backend/)
+[![Frontend Test Suite](https://img.shields.io/badge/Frontend%20Tests-496%20Passed-0B5D4B?style=flat-square&logo=flutter)](frontend/)
 [![Dart Analyzer](https://img.shields.io/badge/Dart%20Analyzer-0%20Issues-brightgreen?style=flat-square&logo=dart)](frontend/)
 [![Architecture](https://img.shields.io/badge/Architecture-REST%20%2B%20Socket.IO%20%2B%20OSRM-0B5D4B?style=flat-square)](LOCATION_SETUP.md)
 
@@ -66,7 +66,7 @@ Sahyān_MCA_APP/
 │   │   ├── routes/            # REST API route definitions
 │   │   ├── services/          # Route Match Engine, OSRM Provider, Nominatim Service
 │   │   └── utils/             # Polyline & Geometric algorithms
-│   └── test/                  # 203 Automated Unit & Integration Tests
+│   └── test/                  # 295 Automated Unit & Integration Tests
 │
 ├── frontend/                  # Flutter Cross-Platform Mobile Application
 │   ├── lib/
@@ -74,7 +74,7 @@ Sahyān_MCA_APP/
 │   │   ├── core/              # Network (ApiClient, SocketClient), Telemetry & Design System
 │   │   ├── features/          # Auth, Rides, Bookings, Payments, Messages, Safety, Admin
 │   │   └── shared/            # Bento Grid Widgets, FlutterMap (SahyanRouteMap), SahyanLogo
-│   └── test/                  # 367 Widget, Layout, Telematics, Route & Responsive Tests
+│   └── test/                  # 496 Widget, Layout, Telematics, Route & Responsive Tests
 │
 └── docs/                      # MCA Major Project Documentation & Architecture Reports
 ```
@@ -96,7 +96,7 @@ npm install
 cp .env.example .env
 npm run dev
 
-# Run all 203 automated backend tests
+# Run all 295 automated backend tests
 npm test
 ```
 
@@ -108,7 +108,7 @@ flutter pub get
 # Verify zero analyzer warnings
 dart analyze lib
 
-# Run all 367 frontend unit, widget, and responsive tests
+# Run all 496 frontend unit, widget, and responsive tests
 flutter test
 
 # Build Android Debug APK
@@ -119,11 +119,18 @@ flutter build apk --debug
 
 ## Verification and Test Summary
 
-- Backend Test Suite: 203 Passed / 0 Failed (100% Pass)
-- Frontend Test Suite: 367 Passed / 0 Failed (100% Pass)
-- Dart Analyzer: 0 Issues Found across lib/
+- Backend Test Suite (`npm test`): 295 Passed / 0 Failed (isolated `mongodb-memory-server` and mocked Firebase Admin in test env)
+- Frontend Test Suite (`flutter test`): 496 Passed / 0 Failed
+- Dart Analyzer (`dart analyze`): 0 Issues Found
+- Admin Web (`npm run lint` & `npm run build`): TypeScript check and Vite production bundle passed with 0 errors
 - Production Map Architecture: FlutterMap + OpenStreetMap + OSRM + Nominatim (Zero Google Maps dependencies)
 - Official Branding: SVG single source of truth (sahyan_symbol.svg, sahyan_logo_primary.svg) rendered via flutter_svg
+
+## Operational Mode & External Dependencies Disclosure
+
+- **Payments & Payouts**: Explicitly isolated in `PAYMENT_MODE=sandbox` by default (simulated escrow and ledger settlement, no real money movement). Live Razorpay checkout/refunds require `PAYMENT_MODE=live`, `RAZORPAY_KEY_ID`, and `RAZORPAY_KEY_SECRET`.
+- **OTP & Email Delivery**: Production mode fails closed if no external SMS (`FAST2SMS_API_KEY`, `TWILIO_*`, `TWO_FACTOR_API_KEY`) or transactional email (`RESEND_API_KEY`, `SENDGRID_API_KEY`) credentials are configured.
+- **Admin Corridor Telemetry**: Driven by live MongoDB `Ride` queries and active Socket.IO room state via `/api/v1/admin/corridor-telemetry` with masked driver PII.
 
 ---
 

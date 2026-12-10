@@ -1,5 +1,17 @@
 const crypto = require('crypto');
 
+const SMS_TIMEOUT_MS = 8000;
+
+async function fetchWithTimeout(url, options = {}) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), SMS_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 class OtpService {
   /**
    * Generates a 6-digit cryptographically secure numeric OTP code.
@@ -14,35 +26,47 @@ class OtpService {
   }
 
   /**
-   * Dispatches OTP to recipient via SMS gateway (Fast2SMS / Twilio)
-   * or logs to development console when running locally.
+   * Dispatches OTP to recipient via configured SMS gateway (Fast2SMS / Twilio / 2Factor)
+   * with explicit timeouts and fail-closed production behavior.
+   *
+   * @returns {Promise<{
+   *   success: boolean,
+   *   accepted: boolean,
+   *   recipient: string,
+   *   provider: string,
+   *   providerReference: string|null,
+   *   retryable: boolean,
+   *   devMode: boolean,
+   *   errorCode: string|null,
+   *   message: string
+   * }>}
    */
   async sendOtp(recipient, otpCode) {
-    const isDev = process.env.NODE_ENV !== 'production';
+    const isProd = process.env.NODE_ENV === 'production';
+    const providerFailures = [];
 
-    // 1. Always display clearly in local development terminal for instant testing
-    if (isDev) {
+    // 1. In non-production only, display in local dev terminal for testing
+    if (!isProd) {
       console.log('\n======================================================');
-      console.log(`[SAHYĀN OTP DISPATCH]`);
+      console.log('[SAHYĀN OTP DISPATCH]');
       console.log(`  Recipient : ${recipient}`);
       console.log(`  OTP Code  : ${otpCode}`);
-      console.log(`  Valid for : 10 minutes`);
+      console.log('  Valid for : 10 minutes');
       console.log('======================================================\n');
     }
 
-    // 2. Fast2SMS Gateway (Popular Indian SMS Gateway - +91 numbers)
+    // 2. Fast2SMS Gateway
     if (process.env.FAST2SMS_API_KEY && process.env.FAST2SMS_API_KEY.trim() !== '') {
       try {
         const cleanPhone = recipient.replace(/\D/g, '').slice(-10);
         const apiKey = process.env.FAST2SMS_API_KEY.trim();
 
-        // Try Quick SMS route ('q') first as documented by Fast2SMS
-        let response = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+        const response = await fetchWithTimeout('https://www.fast2sms.com/dev/bulkV2', {
           method: 'POST',
           headers: {
-            'Authorization': apiKey,
+            Authorization: apiKey,
             'Content-Type': 'application/json',
-            'Accept': 'application/json',
+            Accept: 'application/json',
           },
           body: JSON.stringify({
             route: 'q',
@@ -53,14 +77,13 @@ class OtpService {
 
         let data = await response.json();
 
-        // If 'q' route requires activation or returns error, try 'otp' route as fallback
         if (!data.return && (data.status_code === 996 || data.status_code === 999)) {
-          const otpRouteResponse = await fetch('https://www.fast2sms.com/dev/bulkV2', {
+          const otpRouteResponse = await fetchWithTimeout('https://www.fast2sms.com/dev/bulkV2', {
             method: 'POST',
             headers: {
-              'Authorization': apiKey,
+              Authorization: apiKey,
               'Content-Type': 'application/json',
-              'Accept': 'application/json',
+              Accept: 'application/json',
             },
             body: JSON.stringify({
               route: 'otp',
@@ -75,21 +98,30 @@ class OtpService {
         }
 
         if (data.return) {
-          console.log(`[Fast2SMS] SMS dispatched successfully to ${recipient} (request_id: ${data.request_id || 'OK'})`);
-          return { success: true, recipient, message: 'SMS delivered via Fast2SMS' };
-        } else {
-          console.warn(`[Fast2SMS Notice] ${data.message || 'Fast2SMS returned error'} (Code: ${data.status_code || 'unknown'})`);
-          if (data.status_code === 999 || data.status_code === 996) {
-            console.log(`[Fast2SMS Tip] Fast2SMS requires one-time account verification or activation on fast2sms.com before external API sends.`);
-            console.log(`[Fast2SMS Tip] For local development, use the OTP code printed above in the terminal.`);
-          }
+          return {
+            success: true,
+            accepted: true,
+            recipient,
+            provider: 'fast2sms',
+            providerReference: data.request_id || null,
+            retryable: false,
+            devMode: false,
+            errorCode: null,
+            message: 'OTP accepted by Fast2SMS gateway',
+          };
         }
+
+        const errMsg = data.message || `Fast2SMS error code ${data.status_code || 'unknown'}`;
+        providerFailures.push(`fast2sms: ${errMsg}`);
+        console.warn(`[Fast2SMS Notice] ${errMsg}`);
       } catch (err) {
-        console.error('[Fast2SMS Exception]', err.message);
+        const msg = err.name === 'AbortError' ? 'Fast2SMS request timed out' : err.message;
+        providerFailures.push(`fast2sms: ${msg}`);
+        console.error('[Fast2SMS Exception]', msg);
       }
     }
 
-    // 3. Twilio Gateway (International SMS)
+    // 3. Twilio Gateway
     if (process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN && process.env.TWILIO_PHONE_NUMBER) {
       try {
         const auth = Buffer.from(`${process.env.TWILIO_ACCOUNT_SID}:${process.env.TWILIO_AUTH_TOKEN}`).toString('base64');
@@ -99,12 +131,12 @@ class OtpService {
           Body: `Your Sahyān verification code is: ${otpCode}. Valid for 10 minutes.`,
         });
 
-        const response = await fetch(
+        const response = await fetchWithTimeout(
           `https://api.twilio.com/2010-04-01/Accounts/${process.env.TWILIO_ACCOUNT_SID}/Messages.json`,
           {
             method: 'POST',
             headers: {
-              'Authorization': `Basic ${auth}`,
+              Authorization: `Basic ${auth}`,
               'Content-Type': 'application/x-www-form-urlencoded',
             },
             body: params.toString(),
@@ -112,35 +144,83 @@ class OtpService {
         );
         const data = await response.json();
         if (response.ok) {
-          console.log(`[Twilio] SMS dispatched successfully: SID ${data.sid}`);
-          return { success: true, recipient, message: 'SMS delivered via Twilio' };
-        } else {
-          console.warn(`[Twilio Error] ${data.message}`);
+          return {
+            success: true,
+            accepted: true,
+            recipient,
+            provider: 'twilio',
+            providerReference: data.sid || null,
+            retryable: false,
+            devMode: false,
+            errorCode: null,
+            message: 'OTP accepted by Twilio gateway',
+          };
         }
+        providerFailures.push(`twilio: ${data.message || response.status}`);
+        console.warn(`[Twilio Error] ${data.message || response.status}`);
       } catch (err) {
-        console.error('[Twilio Exception]', err.message);
+        const msg = err.name === 'AbortError' ? 'Twilio request timed out' : err.message;
+        providerFailures.push(`twilio: ${msg}`);
+        console.error('[Twilio Exception]', msg);
       }
     }
 
-    // 4. 2Factor.in Gateway (Indian SMS & OTP Gateway with free developer credits)
-    if (process.env.TWO_FACTOR_API_KEY) {
+    // 4. 2Factor.in Gateway
+    if (process.env.TWO_FACTOR_API_KEY && process.env.TWO_FACTOR_API_KEY.trim() !== '') {
       try {
         const cleanPhone = recipient.replace(/\D/g, '').slice(-10);
-        const url = `https://2factor.in/API/V1/${process.env.TWO_FACTOR_API_KEY}/SMS/91${cleanPhone}/${otpCode}`;
-        const response = await fetch(url);
+        const url = `https://2factor.in/API/V1/${process.env.TWO_FACTOR_API_KEY.trim()}/SMS/91${cleanPhone}/${otpCode}`;
+        const response = await fetchWithTimeout(url);
         const data = await response.json();
         if (data && data.Status === 'Success') {
-          console.log(`[2Factor.in] OTP sent successfully to ${recipient}`);
-          return { success: true, recipient, message: 'SMS delivered via 2Factor.in' };
-        } else {
-          console.warn(`[2Factor.in Error] ${data?.Details || 'Failed to dispatch SMS'}`);
+          return {
+            success: true,
+            accepted: true,
+            recipient,
+            provider: '2factor',
+            providerReference: data.Details || null,
+            retryable: false,
+            devMode: false,
+            errorCode: null,
+            message: 'OTP accepted by 2Factor.in gateway',
+          };
         }
+        providerFailures.push(`2factor: ${data?.Details || 'Failed'}`);
+        console.warn(`[2Factor.in Error] ${data?.Details || 'Failed to dispatch SMS'}`);
       } catch (err) {
-        console.error('[2Factor.in Exception]', err.message);
+        const msg = err.name === 'AbortError' ? '2Factor request timed out' : err.message;
+        providerFailures.push(`2factor: ${msg}`);
+        console.error('[2Factor.in Exception]', msg);
       }
     }
 
-    return { success: true, recipient, message: 'OTP dispatched successfully' };
+    // 5. Production fail-closed: never claim OTP was sent when all providers failed or none configured
+    if (isProd) {
+      return {
+        success: false,
+        accepted: false,
+        recipient,
+        provider: providerFailures.length > 0 ? 'failed_all' : 'none',
+        providerReference: null,
+        retryable: providerFailures.length > 0,
+        devMode: false,
+        errorCode: providerFailures.length > 0 ? 'SMS_PROVIDER_FAILED' : 'SMS_PROVIDER_NOT_CONFIGURED',
+        message: 'Unable to dispatch verification code via SMS provider.',
+      };
+    }
+
+    // Explicit development-mode fallback
+    return {
+      success: true,
+      accepted: true,
+      recipient,
+      provider: 'console_dev',
+      providerReference: null,
+      retryable: false,
+      devMode: true,
+      errorCode: null,
+      message: 'OTP logged in development console (SMS provider not active)',
+    };
   }
 
   /**

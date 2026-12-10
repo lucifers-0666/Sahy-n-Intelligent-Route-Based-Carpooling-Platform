@@ -4,14 +4,13 @@ const Booking = require('../models/Booking');
 const PaymentTransaction = require('../models/PaymentTransaction');
 const Ride = require('../models/Ride');
 const AuditLog = require('../models/AuditLog');
-
-/**
- * Determine if an authoritative live payment gateway is configured in the environment.
- * If credentials are not present, transactions remain strictly isolated in sandbox mode.
- */
-function isLiveGatewayConfigured() {
-  return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
-}
+const { calculateBookingCheckoutBreakdown } = require('../services/contributionCalculationService');
+const {
+  isLiveGatewayConfigured,
+  getPaymentMode,
+  createLiveRazorpayOrder,
+  createLiveRazorpayRefund,
+} = require('../services/paymentConfigService');
 
 /**
  * @route   POST /api/v1/payments/order
@@ -20,11 +19,20 @@ function isLiveGatewayConfigured() {
  */
 exports.createOrder = async (req, res) => {
   try {
-    const { bookingId, idempotencyKey, paymentMethod = 'sandbox' } = req.body;
+    const { bookingId, idempotencyKey, paymentMethod = 'sandbox', paymentMode } = req.body;
     const userId = (req.user._id || req.user.id).toString();
 
     if (!bookingId) {
       return res.status(400).json({ success: false, error: 'Booking ID is required' });
+    }
+
+    // Fail-closed if client explicitly demands live mode without gateway configuration
+    const activeMode = getPaymentMode();
+    if (paymentMode === 'live' && activeMode !== 'live') {
+      return res.status(503).json({
+        success: false,
+        error: 'Live payment gateway is not configured. Use sandbox mode for simulated demonstration.',
+      });
     }
 
     // Idempotency check for payment order
@@ -55,19 +63,40 @@ exports.createOrder = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Booking is already paid or settled' });
     }
 
-    const platformFee = 20; // Fixed safety & platform contribution
-    const tollSplit = 40; // Fixed fastag corridor split per booking
-    const amount = booking.totalContribution + platformFee + tollSplit;
+    const breakdown = calculateBookingCheckoutBreakdown({
+      booking,
+      ride: booking.ride,
+    });
+    const { platformFee, tollSplit, total: amount } = breakdown;
 
     const liveConfigured = isLiveGatewayConfigured();
     const allowedMethods = ['upi', 'card', 'netbanking', 'sandbox'];
     const validMethod = allowedMethods.includes(paymentMethod) ? paymentMethod : 'sandbox';
 
-    // If no real gateway is configured, force explicit sandbox attribution
-    const isSandbox = !liveConfigured || validMethod === 'sandbox';
-    const serverOrderId = isSandbox
-      ? `sandbox_ord_${booking._id}_${Date.now()}`
-      : `live_ord_${booking._id}_${Date.now()}`;
+    // Explicit sandbox vs live mode isolation: never fabricate live gateway IDs
+    const isSandbox = activeMode !== 'live' || validMethod === 'sandbox';
+    let serverOrderId;
+    if (isSandbox) {
+      serverOrderId = `sandbox_ord_${booking._id}_${Date.now()}`;
+    } else {
+      try {
+        const liveOrder = await createLiveRazorpayOrder({
+          amountInr: amount,
+          currency: 'INR',
+          receipt: `sahyan_${booking._id}`,
+          notes: {
+            bookingId: booking._id.toString(),
+            passengerId: userId,
+          },
+        });
+        serverOrderId = liveOrder.id;
+      } catch (gwErr) {
+        return res.status(502).json({
+          success: false,
+          error: `Live payment gateway error: ${gwErr.message}`,
+        });
+      }
+    }
 
     const transaction = new PaymentTransaction({
       bookingId: booking._id,
@@ -84,7 +113,9 @@ exports.createOrder = async (req, res) => {
       payoutStatus: 'none',
       metadata: {
         gatewayConfigured: liveConfigured,
+        paymentMode: isSandbox ? 'sandbox' : 'live',
         clientRequestedMethod: paymentMethod,
+        calculationSnapshot: breakdown,
       },
     });
 
@@ -93,7 +124,7 @@ exports.createOrder = async (req, res) => {
     res.status(201).json({
       success: true,
       message: isSandbox
-        ? 'Sandbox payment order initialized (Simulated Escrow)'
+        ? 'Sandbox payment order initialized (Simulated Escrow - No real money transferred)'
         : 'Payment order initialized with authoritative gateway',
       transaction,
       order: {
@@ -101,13 +132,9 @@ exports.createOrder = async (req, res) => {
         amount,
         currency: 'INR',
         isSandbox,
+        paymentMode: isSandbox ? 'sandbox' : 'live',
       },
-      breakdown: {
-        baseFare: booking.totalContribution,
-        platformFee,
-        tollSplit,
-        total: amount,
-      },
+      breakdown,
     });
   } catch (error) {
     res.status(500).json({ success: false, error: error.message || 'Server error' });
@@ -524,6 +551,13 @@ exports.refundTransaction = async (req, res) => {
       });
     }
 
+    if (tx.paymentMethod === 'cash') {
+      return res.status(400).json({
+        success: false,
+        error: 'Cash payments cannot trigger automated online refunds.',
+      });
+    }
+
     if (!['pending', 'escrow_held', 'disputed'].includes(tx.status)) {
       return res.status(400).json({
         success: false,
@@ -531,9 +565,47 @@ exports.refundTransaction = async (req, res) => {
       });
     }
 
-    const refundId = tx.isSandbox
-      ? `sandbox_rfnd_${tx._id}_${Date.now()}`
-      : `live_rfnd_${tx._id}_${Date.now()}`;
+    const booking = await Booking.findById(tx.bookingId).populate('ride');
+    if (
+      !isAdmin &&
+      booking &&
+      booking.ride &&
+      booking.ride.status === 'completed' &&
+      tx.status !== 'disputed'
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: 'Completed trips cannot be unilaterally refunded. Please open a support dispute.',
+      });
+    }
+
+    let refundId;
+    if (tx.isSandbox) {
+      refundId = `sandbox_rfnd_${tx._id}_${Date.now()}`;
+    } else {
+      if (!isLiveGatewayConfigured()) {
+        return res.status(503).json({
+          success: false,
+          error: 'Live payment gateway is not configured to process real refunds.',
+        });
+      }
+      try {
+        const liveRefund = await createLiveRazorpayRefund({
+          paymentId: tx.gatewayReference,
+          amountInr: tx.amount,
+          notes: {
+            transactionId: tx._id.toString(),
+            reason,
+          },
+        });
+        refundId = liveRefund.id;
+      } catch (gwErr) {
+        return res.status(502).json({
+          success: false,
+          error: `Live gateway refund failed: ${gwErr.message}`,
+        });
+      }
+    }
 
     tx.status = 'refunded';
     tx.refundId = refundId;
@@ -541,7 +613,6 @@ exports.refundTransaction = async (req, res) => {
     tx.refundedAt = new Date();
     await tx.save();
 
-    const booking = await Booking.findById(tx.bookingId);
     if (booking) {
       booking.paymentStatus = 'refunded';
       await booking.save();

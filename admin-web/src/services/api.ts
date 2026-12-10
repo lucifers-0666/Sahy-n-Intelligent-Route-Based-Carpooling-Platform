@@ -583,6 +583,11 @@ export const adminApi = {
     return res?.data || res;
   },
 
+  async getCorridorTelemetry(): Promise<any> {
+    const res = await requestWithTimeout<any>(`${BASE_URL}/admin/corridor-telemetry`);
+    return res?.data || res;
+  },
+
   // RBAC User Role Management
   async updateUserRole(userId: string, role: string): Promise<any> {
     return requestWithTimeout<any>(`${BASE_URL}/admin/users/${userId}/role`, {

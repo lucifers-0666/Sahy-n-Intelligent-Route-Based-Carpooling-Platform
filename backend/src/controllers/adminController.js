@@ -1746,6 +1746,17 @@ exports.updateUserRole = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
+    // Safeguard: Prevent demoting the last active super_admin
+    if (targetUser.role === 'super_admin' && role !== 'super_admin') {
+      const superAdminCount = await User.countDocuments({ role: 'super_admin', accountStatus: { $ne: 'suspended' } });
+      if (superAdminCount <= 1) {
+        return res.status(409).json({
+          success: false,
+          message: 'Security constraint: Cannot demote the last active super administrator.',
+        });
+      }
+    }
+
     const previousRole = targetUser.role;
     targetUser.role = role;
     await targetUser.save();
@@ -1767,6 +1778,98 @@ exports.updateUserRole = async (req, res, next) => {
         email: targetUser.email,
         role: targetUser.role,
         previousRole,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * @desc Get real-time highway corridor & active ride telemetry derived from MongoDB and Socket.IO
+ * @route GET /api/v1/admin/corridor-telemetry
+ * @access Private (Admin)
+ */
+exports.getCorridorTelemetry = async (req, res, next) => {
+  try {
+    const activeStatuses = ['active', 'boarding', 'scheduled'];
+    const rides = await Ride.find({ status: { $in: activeStatuses } })
+      .sort({ departureTime: 1 })
+      .limit(50)
+      .populate('driver', 'name rating')
+      .populate('vehicle', 'make model vehicleType registrationNumber')
+      .lean();
+
+    const activeRooms = socketService.getActiveRooms ? socketService.getActiveRooms() : [];
+    const activeRoomIds = new Set(activeRooms.map((r) => String(r).replace('ride:', '')));
+
+    const activeRides = rides.map((ride) => {
+      const originName = ride.origin?.name || 'Origin';
+      const destName = ride.destination?.name || 'Destination';
+      const rawDriverName = ride.driver?.name || 'Verified Driver';
+      const maskedDriverName = rawDriverName.length > 2
+        ? `${rawDriverName[0]}*** ${rawDriverName.split(' ').slice(-1)[0]}`
+        : 'Driver';
+
+      const lastLoc = ride.lastLocation || ride.currentLocation || null;
+      const lastTelemetryAt = lastLoc?.updatedAt || ride.updatedAt || null;
+      const ageSeconds = lastTelemetryAt
+        ? Math.max(0, Math.round((Date.now() - new Date(lastTelemetryAt).getTime()) / 1000))
+        : null;
+
+      return {
+        rideId: ride._id,
+        corridor: `${originName} - ${destName}`,
+        status: ride.status,
+        driverName: maskedDriverName,
+        vehicle: ride.vehicle
+          ? `${ride.vehicle.make || ''} ${ride.vehicle.model || ''}`.trim() || ride.vehicle.vehicleType
+          : 'Registered Vehicle',
+        origin: {
+          name: originName,
+          lat: ride.origin?.latitude ?? ride.origin?.point?.coordinates?.[1] ?? null,
+          lng: ride.origin?.longitude ?? ride.origin?.point?.coordinates?.[0] ?? null,
+        },
+        destination: {
+          name: destName,
+          lat: ride.destination?.latitude ?? ride.destination?.point?.coordinates?.[1] ?? null,
+          lng: ride.destination?.longitude ?? ride.destination?.point?.coordinates?.[0] ?? null,
+        },
+        lastLocation: lastLoc && lastLoc.latitude != null && lastLoc.longitude != null
+          ? {
+              lat: lastLoc.latitude,
+              lng: lastLoc.longitude,
+              speedKmh: lastLoc.speed != null ? Math.round(lastLoc.speed * 3.6) : null,
+              heading: lastLoc.heading ?? null,
+            }
+          : null,
+        lastTelemetryAt,
+        isTelemetryFresh: ageSeconds !== null && ageSeconds <= 120,
+        socketRoomActive: activeRoomIds.has(String(ride._id)),
+        bookedSeats: ride.bookedSeats ?? 0,
+        totalSeats: ride.totalSeats ?? 0,
+        departureTime: ride.departureTime,
+      };
+    });
+
+    const inTransitCount = activeRides.filter((r) => r.status === 'active' || r.status === 'boarding').length;
+    const scheduledCount = activeRides.filter((r) => r.status === 'scheduled').length;
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        generatedAt: new Date().toISOString(),
+        summary: {
+          totalTracked: activeRides.length,
+          inTransit: inTransitCount,
+          scheduled: scheduledCount,
+          activeSocketRooms: activeRooms.length,
+        },
+        routingEngine: {
+          provider: process.env.OSRM_BASE_URL ? 'osrm_configured' : 'osrm_public_default',
+          configured: Boolean(process.env.OSRM_BASE_URL),
+        },
+        rides: activeRides,
       },
     });
   } catch (error) {

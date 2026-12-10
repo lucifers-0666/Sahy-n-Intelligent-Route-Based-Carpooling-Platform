@@ -595,3 +595,76 @@ test('Password Reset: Contract accepts password field name for client compatibil
   });
   assert.strictEqual(loginRes.status, 200);
 });
+
+test('PASSWORD RESET SECURITY: Rejects token replay and revokes prior JWT sessions', async () => {
+  // 1. Log in to get a valid pre-reset JWT
+  const loginRes = await fetch(`${baseUrl}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      identifier: 'arjun.test@example.com',
+      password: 'AlternativePassword123!',
+    }),
+  });
+  assert.strictEqual(loginRes.status, 200);
+  const { token: oldToken } = await loginRes.json();
+  assert.ok(oldToken);
+
+  // 2. Issue a reset token and consume it
+  const user = await User.findOne({ email: 'arjun.test@example.com' });
+  const { rawToken, hashedToken, expiresAt } = passwordService.generateResetToken();
+  user.resetPasswordInfo = { token: hashedToken, expiresAt };
+  await user.save();
+
+  const resetRes = await fetch(`${baseUrl}/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      token: rawToken,
+      newPassword: 'RevokedSessionPass123!',
+    }),
+  });
+  assert.strictEqual(resetRes.status, 200);
+
+  // 3. Replaying the same reset token must fail with 400
+  const replayRes = await fetch(`${baseUrl}/auth/reset-password`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      token: rawToken,
+      newPassword: 'AnotherPassword123!',
+    }),
+  });
+  assert.strictEqual(replayRes.status, 400);
+
+  // 4. Pre-reset JWT must be rejected with 401 due to tokenVersion increment
+  const meRes = await fetch(`${baseUrl}/auth/me`, {
+    headers: { Authorization: `Bearer ${oldToken}` },
+  });
+  assert.strictEqual(meRes.status, 401);
+});
+
+test('OTP PRODUCTION FAIL-CLOSED: Rejects silent success when no SMS provider configured in production', async () => {
+  const otpService = require('../src/services/otpService');
+  const prevEnv = process.env.NODE_ENV;
+  const prevFast2Sms = process.env.FAST2SMS_API_KEY;
+  const prevTwilioSid = process.env.TWILIO_ACCOUNT_SID;
+  const prevTwoFactor = process.env.TWO_FACTOR_API_KEY;
+  try {
+    process.env.NODE_ENV = 'production';
+    delete process.env.FAST2SMS_API_KEY;
+    delete process.env.TWILIO_ACCOUNT_SID;
+    delete process.env.TWO_FACTOR_API_KEY;
+
+    const result = await otpService.sendOtp('+919876543210', '654321');
+    assert.strictEqual(result.success, false);
+    assert.strictEqual(result.accepted, false);
+    assert.strictEqual(result.devMode, false);
+    assert.strictEqual(result.errorCode, 'SMS_PROVIDER_NOT_CONFIGURED');
+  } finally {
+    process.env.NODE_ENV = prevEnv;
+    if (prevFast2Sms !== undefined) process.env.FAST2SMS_API_KEY = prevFast2Sms;
+    if (prevTwilioSid !== undefined) process.env.TWILIO_ACCOUNT_SID = prevTwilioSid;
+    if (prevTwoFactor !== undefined) process.env.TWO_FACTOR_API_KEY = prevTwoFactor;
+  }
+});

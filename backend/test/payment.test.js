@@ -200,9 +200,12 @@ test('3. Passenger successfully creates payment order with correct fee split (20
   const data = await res.json();
   assert.ok(data.transaction);
   assert.strictEqual(data.breakdown.baseFare, 350);
-  assert.strictEqual(data.breakdown.platformFee, 20);
-  assert.strictEqual(data.breakdown.tollSplit, 40);
-  assert.strictEqual(data.breakdown.total, 410);
+  // Dynamic ContributionCalculationService: 4% capped at 20 => 14, 215km corridor toll split across 2 occupants => 70
+  assert.strictEqual(data.breakdown.platformFee, 14);
+  assert.strictEqual(data.breakdown.tollSplit, 70);
+  assert.strictEqual(data.breakdown.total, 434);
+  assert.strictEqual(data.breakdown.calculationVersion, 'v2_segment_policy');
+  assert.strictEqual(data.transaction.isSandbox, true);
   assert.strictEqual(data.transaction.status, 'pending');
 
   createdTransactionId = data.transaction._id;
@@ -262,4 +265,19 @@ test('6. Trip completion releases escrow funds to driver', async () => {
   // Check booking status
   const b = await Booking.findById(testBooking._id);
   assert.strictEqual(b.paymentStatus, 'escrow_released');
+});
+
+test('7. Live payment mode fails closed with 503 when gateway credentials are absent', async () => {
+  const res = await fetch(`${baseUrl}/payments/order`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${passengerToken}`,
+    },
+    body: JSON.stringify({ bookingId: testBooking._id, paymentMode: 'live' }),
+  });
+
+  assert.strictEqual(res.status, 503);
+  const data = await res.json();
+  assert.strictEqual(data.success, false);
 });

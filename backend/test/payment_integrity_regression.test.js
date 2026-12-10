@@ -175,7 +175,9 @@ test('1. Payment order creation enforces sandbox mode when gateway credentials a
   assert.strictEqual(data.order.isSandbox, true);
   assert.ok(data.order.orderId.startsWith('sandbox_ord_'));
   assert.strictEqual(data.transaction.currency, 'INR');
-  assert.strictEqual(data.transaction.amount, 310); // 250 + 20 fee + 40 toll
+  assert.strictEqual(data.transaction.amount, data.breakdown.total);
+  assert.strictEqual(data.breakdown.baseFare, 250);
+  assert.strictEqual(data.breakdown.calculationVersion, 'v2_segment_policy');
 });
 
 test('2. Verification rejects forged cryptographic signature in production gateway mode', async () => {

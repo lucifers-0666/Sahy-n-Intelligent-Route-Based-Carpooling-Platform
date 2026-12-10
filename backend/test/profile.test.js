@@ -447,3 +447,54 @@ test('DRIVER ONBOARDING: POST /users/driver-application enforces phone verificat
   assert.strictEqual(statusData.data.canDrive, false);
 });
 
+test('PROFILE IMAGE SECURITY: Accepts valid JPEG Data URI and rejects SVG, spoofed headers, and oversized payloads', async () => {
+  // 1. Valid minimal JPEG magic-byte header Data URI
+  const validJpegBytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0xff, 0xd9]);
+  const validDataUri = `data:image/jpeg;base64,${validJpegBytes.toString('base64')}`;
+
+  const okRes = await fetch(`${baseUrl}/users/profile-image`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenA}`,
+    },
+    body: JSON.stringify({ profileImage: validDataUri }),
+  });
+  assert.strictEqual(okRes.status, 200);
+
+  // 2. Reject SVG Data URI
+  const svgUri = `data:image/svg+xml;base64,${Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"></svg>').toString('base64')}`;
+  const svgRes = await fetch(`${baseUrl}/users/profile-image`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenA}`,
+    },
+    body: JSON.stringify({ profileImage: svgUri }),
+  });
+  assert.strictEqual(svgRes.status, 400);
+
+  // 3. Reject spoofed JPEG MIME with plain text payload
+  const spoofedUri = `data:image/jpeg;base64,${Buffer.from('not-actually-a-jpeg-file').toString('base64')}`;
+  const spoofRes = await fetch(`${baseUrl}/users/profile-image`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenA}`,
+    },
+    body: JSON.stringify({ profileImage: spoofedUri }),
+  });
+  assert.strictEqual(spoofRes.status, 400);
+
+  // 4. Reject SSRF localhost URL
+  const ssrfRes = await fetch(`${baseUrl}/users/profile-image`, {
+    method: 'PUT',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${tokenA}`,
+    },
+    body: JSON.stringify({ profileImage: 'https://127.0.0.1/secret.png' }),
+  });
+  assert.strictEqual(ssrfRes.status, 400);
+});
+

@@ -30,6 +30,7 @@ const {
   updateAdminTicket,
   getAdminTransactions,
   getSystemHealthTelemetry,
+  getCorridorTelemetry,
   updateUserRole,
 } = require('../controllers/adminController');
 
@@ -92,6 +93,7 @@ router.get('/transactions', maskAdminPii, getAdminTransactions);
 
 // Real-time subsystem operational telemetry
 router.get('/system/health-telemetry', getSystemHealthTelemetry);
+router.get('/corridor-telemetry', maskAdminPii, getCorridorTelemetry);
 
 // RBAC: Staff and administrator role assignments (Super Admin only)
 router.patch('/users/:id/role', requireRole(['super_admin']), updateUserRole);

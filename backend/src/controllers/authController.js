@@ -3,11 +3,12 @@ const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const otpService = require('../services/otpService');
 const passwordService = require('../services/passwordService');
+const emailService = require('../services/emailService');
 const { getJwtSecret, getJwtExpiresIn } = require('../config/jwt');
 
-const generateAccessToken = (userId) => {
+const generateAccessToken = (userId, tokenVersion = 0) => {
   const secret = getJwtSecret();
-  return jwt.sign({ id: userId }, secret, {
+  return jwt.sign({ id: userId, tv: tokenVersion }, secret, {
     expiresIn: getJwtExpiresIn(),
   });
 };
@@ -110,13 +111,26 @@ const register = async (req, res, next) => {
       },
     });
 
-    await otpService.sendOtp(formattedPhone, otpCode);
+    const otpResult = await otpService.sendOtp(formattedPhone, otpCode);
+    if (!otpResult.success) {
+      return res.status(503).json({
+        success: false,
+        message: 'Account created, but SMS verification delivery is currently unavailable. Please retry sending OTP.',
+      });
+    }
 
     return res.status(201).json({
       success: true,
-      message: 'Registration successful. OTP sent for verification.',
+      message: otpResult.devMode
+        ? 'Registration successful. Verification code generated in development mode.'
+        : 'Registration successful. OTP sent for verification.',
       data: {
         user: user.toJSON(),
+        otpDispatch: {
+          accepted: otpResult.accepted,
+          provider: otpResult.provider,
+          devMode: otpResult.devMode,
+        },
       },
       user: user.toJSON(),
     });
@@ -179,7 +193,7 @@ const login = async (req, res, next) => {
       });
     }
 
-    const token = generateAccessToken(user._id);
+    const token = generateAccessToken(user._id, user.tokenVersion || 0);
 
     return res.status(200).json({
       success: true,
@@ -271,11 +285,26 @@ const sendOtp = async (req, res, next) => {
     };
 
     await user.save();
-    await otpService.sendOtp(formattedPhone, otpCode);
+    const otpResult = await otpService.sendOtp(formattedPhone, otpCode);
+
+    if (!otpResult.success) {
+      return res.status(503).json({
+        success: false,
+        message: otpResult.message || 'SMS provider unavailable. Please try again shortly.',
+        retryable: otpResult.retryable,
+      });
+    }
 
     return res.status(200).json({
       success: true,
-      message: 'OTP sent successfully',
+      message: otpResult.devMode
+        ? 'Verification code generated in development mode'
+        : 'OTP sent successfully',
+      data: {
+        accepted: otpResult.accepted,
+        provider: otpResult.provider,
+        devMode: otpResult.devMode,
+      },
     });
   } catch (error) {
     next(error);
@@ -338,7 +367,7 @@ const verifyOtp = async (req, res, next) => {
     user.otpInfo = undefined;
     await user.save();
 
-    const token = generateAccessToken(user._id);
+    const token = generateAccessToken(user._id, user.tokenVersion || 0);
 
     return res.status(200).json({
       success: true,
@@ -358,16 +387,32 @@ const verifyOtp = async (req, res, next) => {
 const forgotPassword = async (req, res, next) => {
   try {
     const { email } = req.body;
-    if (!email) {
-      return res.status(400).json({ success: false, message: 'Email address is required' });
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    if (!email || typeof email !== 'string' || !emailRegex.test(email.trim())) {
+      return res.status(400).json({ success: false, message: 'Valid email address is required' });
     }
 
-    const user = await User.findOne({ email: email.toLowerCase().trim() });
+    const normalizedEmail = email.toLowerCase().trim();
+    const user = await User.findOne({ email: normalizedEmail }).select('+password');
     if (!user) {
       // Do not reveal user existence for security
       return res.status(200).json({
         success: true,
-        message: 'If an account exists with this email, a reset token has been sent.',
+        message: 'If an account exists with this email, password reset instructions have been sent.',
+      });
+    }
+
+    // Firebase-only accounts without a local password must reset via Firebase Auth
+    if (user.authProvider && user.authProvider !== 'local' && !user.password) {
+      await AuditLog.create({
+        action: 'PASSWORD_RESET_SKIPPED_FIREBASE_MANAGED',
+        actorRole: 'system',
+        targetUser: user._id,
+        reason: `Password reset skipped for Firebase-managed account (${user.authProvider})`,
+      });
+      return res.status(200).json({
+        success: true,
+        message: 'If an account exists with this email, password reset instructions have been sent.',
       });
     }
 
@@ -375,9 +420,30 @@ const forgotPassword = async (req, res, next) => {
     user.resetPasswordInfo = { token: hashedToken, expiresAt };
     await user.save();
 
+    const emailResult = await emailService.sendPasswordResetEmail({
+      to: user.email,
+      name: user.name,
+      rawToken,
+      expiresAt,
+    });
+
+    await AuditLog.create({
+      action: emailResult.accepted ? 'PASSWORD_RESET_EMAIL_DISPATCHED' : 'PASSWORD_RESET_EMAIL_FAILED',
+      actorRole: 'system',
+      targetUser: user._id,
+      reason: emailResult.accepted
+        ? `Password reset email handled via ${emailResult.provider}`
+        : `Password reset email failed via ${emailResult.provider}: ${emailResult.error || 'unknown'}`,
+      metadata: {
+        provider: emailResult.provider,
+        delivered: emailResult.delivered,
+        devMode: emailResult.devMode,
+      },
+    });
+
     return res.status(200).json({
       success: true,
-      message: 'If an account exists with this email, a reset token has been sent.',
+      message: 'If an account exists with this email, password reset instructions have been sent.',
     });
   } catch (error) {
     next(error);
@@ -391,7 +457,7 @@ const resetPassword = async (req, res, next) => {
   try {
     const token = req.body.token;
     const newPassword = req.body.newPassword || req.body.password;
-    if (!token || !newPassword) {
+    if (!token || typeof token !== 'string' || !newPassword) {
       return res.status(400).json({ success: false, message: 'Valid token and new password are required' });
     }
 
@@ -400,20 +466,34 @@ const resetPassword = async (req, res, next) => {
       return res.status(400).json({ success: false, message: passwordError });
     }
 
-    const hashedToken = passwordService.hashToken(token);
+    const hashedToken = passwordService.hashToken(token.trim());
 
-    const user = await User.findOne({
-      'resetPasswordInfo.token': hashedToken,
-      'resetPasswordInfo.expiresAt': { $gt: new Date() },
-    });
+    // Atomically claim and consume the reset token to prevent replay races
+    const user = await User.findOneAndUpdate(
+      {
+        'resetPasswordInfo.token': hashedToken,
+        'resetPasswordInfo.expiresAt': { $gt: new Date() },
+      },
+      {
+        $unset: { resetPasswordInfo: 1 },
+        $inc: { tokenVersion: 1 },
+      },
+      { new: true }
+    );
 
     if (!user) {
       return res.status(400).json({ success: false, message: 'Invalid or expired password reset token' });
     }
 
     user.password = newPassword;
-    user.resetPasswordInfo = undefined;
     await user.save();
+
+    await AuditLog.create({
+      action: 'PASSWORD_RESET_COMPLETED',
+      actorRole: 'user',
+      targetUser: user._id,
+      reason: 'Password reset completed and active custom sessions revoked',
+    });
 
     return res.status(200).json({
       success: true,

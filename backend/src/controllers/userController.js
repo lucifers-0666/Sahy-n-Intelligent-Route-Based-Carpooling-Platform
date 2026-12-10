@@ -5,6 +5,7 @@ const Booking = require('../models/Booking');
 const Vehicle = require('../models/Vehicle');
 const AuditLog = require('../models/AuditLog');
 const socketService = require('../services/socketService');
+const { validateProfileImage } = require('../utils/profileImageValidator');
 
 const PHONE_REGEX = /^(?:\+91)?[6-9]\d{9}$/;
 
@@ -82,7 +83,11 @@ const updateProfile = async (req, res, next) => {
       : (req.body.profilePhoto !== undefined ? req.body.profilePhoto : req.body.avatar);
 
     if (incomingImage !== undefined) {
-      user.profileImage = typeof incomingImage === 'string' ? incomingImage.trim() : '';
+      const validation = validateProfileImage(incomingImage);
+      if (!validation.valid) {
+        return res.status(400).json({ success: false, message: validation.error });
+      }
+      user.profileImage = validation.value;
     }
 
     await user.save();
@@ -115,12 +120,20 @@ const updateProfileImage = async (req, res, next) => {
       });
     }
 
+    const validation = validateProfileImage(incoming);
+    if (!validation.valid) {
+      return res.status(400).json({
+        success: false,
+        message: validation.error,
+      });
+    }
+
     const user = await User.findById(req.user._id);
     if (!user) {
       return res.status(404).json({ success: false, message: 'User profile not found' });
     }
 
-    user.profileImage = typeof incoming === 'string' ? incoming.trim() : '';
+    user.profileImage = validation.value;
     await user.save();
 
     return res.status(200).json({

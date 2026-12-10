@@ -63,6 +63,10 @@ test('Audit all GET admin endpoints', async () => {
     '/api/v1/admin/disputes',
     '/api/v1/admin/fraud/signals',
     '/api/v1/admin/appeals',
+    '/api/v1/admin/tickets',
+    '/api/v1/admin/transactions',
+    '/api/v1/admin/system/health-telemetry',
+    '/api/v1/admin/corridor-telemetry',
   ];
 
   for (const ep of endpoints) {

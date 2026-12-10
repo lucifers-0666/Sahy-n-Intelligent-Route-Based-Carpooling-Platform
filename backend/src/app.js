@@ -43,15 +43,24 @@ app.use(
   })
 );
 
-app.use(
-  express.json({
-    limit: '10mb',
-    verify: (req, res, buf) => {
-      req.rawBody = buf;
-    },
-  })
-);
-app.use(express.urlencoded({ limit: '10mb', extended: true }));
+const defaultJsonParser = express.json({
+  limit: '1mb',
+  verify: (req, res, buf) => {
+    req.rawBody = buf;
+  },
+});
+
+const profileImageJsonParser = express.json({
+  limit: '4mb',
+});
+
+app.use((req, res, next) => {
+  if (req.path.includes('/users/profile')) {
+    return profileImageJsonParser(req, res, next);
+  }
+  return defaultJsonParser(req, res, next);
+});
+app.use(express.urlencoded({ limit: '1mb', extended: true }));
 
 // Health Check Endpoints
 const healthHandler = (req, res) => {

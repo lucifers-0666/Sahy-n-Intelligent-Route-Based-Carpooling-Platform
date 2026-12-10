@@ -70,7 +70,16 @@ const authenticate = async (req, res, next) => {
         const secret = getJwtSecret();
         const decoded = jwt.verify(token, secret);
         if (decoded && decoded.id) {
-          user = await User.findById(decoded.id);
+          const candidateUser = await User.findById(decoded.id);
+          if (candidateUser) {
+            if (decoded.tv !== undefined && decoded.tv !== (candidateUser.tokenVersion || 0)) {
+              return res.status(401).json({
+                success: false,
+                message: 'Session has been revoked. Please log in again.',
+              });
+            }
+            user = candidateUser;
+          }
         }
       } catch (jwtErr) {
         // Both verification attempts failed
