@@ -1,9 +1,12 @@
 const jwt = require('jsonwebtoken');
+const bcrypt = require('bcryptjs');
 const User = require('../models/User');
 const AuditLog = require('../models/AuditLog');
 const otpService = require('../services/otpService');
 const passwordService = require('../services/passwordService');
 const emailService = require('../services/emailService');
+const socketService = require('../services/socketService');
+const { initFirebase } = require('../config/firebase');
 const { getJwtSecret, getJwtExpiresIn } = require('../config/jwt');
 
 const generateAccessToken = (userId, tokenVersion = 0) => {
@@ -467,14 +470,17 @@ const resetPassword = async (req, res, next) => {
     }
 
     const hashedToken = passwordService.hashToken(token.trim());
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
 
-    // Atomically claim and consume the reset token to prevent replay races
+    // Single atomic operation: verify token + expiry, update password hash, consume token, and revoke prior JWTs
     const user = await User.findOneAndUpdate(
       {
         'resetPasswordInfo.token': hashedToken,
         'resetPasswordInfo.expiresAt': { $gt: new Date() },
       },
       {
+        $set: { password: hashedPassword },
         $unset: { resetPasswordInfo: 1 },
         $inc: { tokenVersion: 1 },
       },
@@ -484,9 +490,6 @@ const resetPassword = async (req, res, next) => {
     if (!user) {
       return res.status(400).json({ success: false, message: 'Invalid or expired password reset token' });
     }
-
-    user.password = newPassword;
-    await user.save();
 
     await AuditLog.create({
       action: 'PASSWORD_RESET_COMPLETED',
@@ -552,9 +555,8 @@ const firebaseSync = async (req, res, next) => {
         user.profileImage = picture;
         modified = true;
       }
-      if (modified) {
-        await user.save();
-      }
+      user.lastLoginAt = new Date();
+      await user.save();
 
       if (user.accountStatus === 'suspended' && user.role !== 'admin') {
         return res.status(403).json({
@@ -627,23 +629,40 @@ const firebaseSync = async (req, res, next) => {
     else if (provider.includes('password')) authProviderType = 'firebase_email';
     else authProviderType = 'firebase_mixed';
 
-    user = await User.create({
-      firebaseUid: uid,
-      name: clientName,
-      email: email ? email.toLowerCase().trim() : undefined,
-      phone: cleanPhone,
-      profileImage: picture || req.body.profileImage || '',
-      city: req.body.city || 'Ahmedabad',
-      isVerified: !!phoneNumber,
-      authProvider: authProviderType,
-      firebaseProviders: [
-        {
-          providerId: provider,
-          uid,
-          linkedAt: new Date(),
-        },
-      ],
-    });
+    try {
+      user = await User.create({
+        firebaseUid: uid,
+        name: clientName,
+        email: email ? email.toLowerCase().trim() : undefined,
+        phone: cleanPhone,
+        profileImage: picture || req.body.profileImage || '',
+        city: req.body.city || 'Ahmedabad',
+        isVerified: !!phoneNumber,
+        authProvider: authProviderType,
+        lastLoginAt: new Date(),
+        firebaseProviders: [
+          {
+            providerId: provider,
+            uid,
+            linkedAt: new Date(),
+          },
+        ],
+      });
+    } catch (createErr) {
+      // Handle concurrent firebase-sync calls safely by reloading existing user on E11000
+      if (createErr && createErr.code === 11000) {
+        user = await User.findOne({ firebaseUid: uid });
+        if (user) {
+          return res.status(200).json({
+            success: true,
+            message: 'Account synchronized successfully.',
+            isNewUser: false,
+            user: user.toJSON(),
+          });
+        }
+      }
+      throw createErr;
+    }
 
     return res.status(201).json({
       success: true,
@@ -702,13 +721,53 @@ const linkProvider = async (req, res, next) => {
 
 /**
  * POST /api/v1/auth/logout
- * Session revocation endpoint
+ * Device logout & optional global session revocation endpoint
  */
 const logout = async (req, res, next) => {
   try {
+    const { fcmToken, deviceId, allDevices = false } = req.body || {};
+
+    if (req.user) {
+      const updateOps = {};
+
+      if (allDevices === true) {
+        updateOps.$inc = { tokenVersion: 1 };
+        updateOps.$set = { deviceTokens: [] };
+        if (req.user.firebaseUid) {
+          try {
+            const { getApps, getAuth } = initFirebase();
+            if (getApps().length > 0) {
+              await getAuth().revokeRefreshTokens(req.user.firebaseUid);
+            }
+          } catch (fbErr) {
+            console.warn('[Logout] Firebase refresh-token revocation skipped:', fbErr.message);
+          }
+        }
+      } else if (fcmToken || deviceId) {
+        const pullCriteria = fcmToken ? { token: fcmToken } : { deviceId };
+        updateOps.$pull = { deviceTokens: pullCriteria };
+      }
+
+      if (Object.keys(updateOps).length > 0) {
+        await User.updateOne({ _id: req.user._id }, updateOps);
+      }
+
+      socketService.disconnectUserSockets(req.user._id);
+
+      await AuditLog.create({
+        action: 'USER_LOGOUT',
+        actorRole: req.user.role || 'user',
+        targetUser: req.user._id,
+        reason: allDevices === true ? 'Global logout across all devices' : 'Single-device logout',
+      });
+    }
+
     return res.status(200).json({
       success: true,
-      message: 'Session revoked successfully.',
+      message: allDevices === true
+        ? 'All active sessions revoked successfully.'
+        : 'Device session logged out successfully.',
+      revokedAllDevices: allDevices === true,
     });
   } catch (error) {
     next(error);

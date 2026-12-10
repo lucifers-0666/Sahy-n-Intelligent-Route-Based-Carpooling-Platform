@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const authController = require('../controllers/authController');
-const { authenticate, verifyFirebaseTokenOnly } = require('../middleware/authMiddleware');
+const { authenticate, optionalAuth, verifyFirebaseTokenOnly } = require('../middleware/authMiddleware');
 const { authLimiter, otpLimiter } = require('../middleware/rateLimiter');
 
 // Firebase-authenticated canonical endpoints
@@ -17,6 +17,6 @@ router.post('/verify-otp', authLimiter, authController.verifyOtp);
 router.post('/forgot-password', authLimiter, authController.forgotPassword);
 router.post('/reset-password', authLimiter, authController.resetPassword);
 router.post('/appeal', authController.submitAppeal);
-router.post('/logout', authController.logout);
+router.post('/logout', optionalAuth, authController.logout);
 
 module.exports = router;

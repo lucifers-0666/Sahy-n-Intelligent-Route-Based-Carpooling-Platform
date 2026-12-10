@@ -668,3 +668,34 @@ test('OTP PRODUCTION FAIL-CLOSED: Rejects silent success when no SMS provider co
     if (prevTwoFactor !== undefined) process.env.TWO_FACTOR_API_KEY = prevTwoFactor;
   }
 });
+
+test('LOGOUT ALL DEVICES: Revokes custom JWT sessions via tokenVersion increment', async () => {
+  const loginRes = await fetch(`${baseUrl}/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      identifier: 'arjun.test@example.com',
+      password: 'RevokedSessionPass123!',
+    }),
+  });
+  assert.strictEqual(loginRes.status, 200);
+  const { token } = await loginRes.json();
+
+  const logoutRes = await fetch(`${baseUrl}/auth/logout`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ allDevices: true }),
+  });
+  assert.strictEqual(logoutRes.status, 200);
+  const logoutData = await logoutRes.json();
+  assert.strictEqual(logoutData.revokedAllDevices, true);
+
+  // Token must now be rejected with 401
+  const meRes = await fetch(`${baseUrl}/auth/me`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.strictEqual(meRes.status, 401);
+});

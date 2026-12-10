@@ -1,0 +1,16 @@
+{
+  "auth": {
+    "providers": {
+      "anonymous": false,
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Sahyan",
+        "supportEmail": "zaidamreliya002@gmail.com",
+        "authorizedRedirectUris": [
+          "https://sahyan-882e0.firebaseapp.com/__/auth/handler",
+          "http://localhost"
+        ]
+      }
+    }
+  }
+}

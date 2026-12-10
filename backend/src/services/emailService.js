@@ -22,7 +22,8 @@ function isConfigured() {
 }
 
 function buildResetLink(rawToken) {
-  const baseUrl = (process.env.PASSWORD_RESET_URL || 'https://sahyan.app/reset-password').replace(/\/+$/, '');
+  const configuredUrl = process.env.PASSWORD_RESET_URL && process.env.PASSWORD_RESET_URL.trim();
+  const baseUrl = (configuredUrl || 'sahyan://reset-password').replace(/\/+$/, '');
   return `${baseUrl}?token=${encodeURIComponent(rawToken)}`;
 }
 
@@ -80,7 +81,7 @@ async function sendPasswordResetEmail({ to, name, rawToken, expiresAt }) {
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.id) {
         return {
-          delivered: true,
+          delivered: false,
           accepted: true,
           provider: 'resend',
           providerReference: data.id,
@@ -129,7 +130,7 @@ async function sendPasswordResetEmail({ to, name, rawToken, expiresAt }) {
       });
       if (res.ok) {
         return {
-          delivered: true,
+          delivered: false,
           accepted: true,
           provider: 'sendgrid',
           providerReference: res.headers.get('x-message-id') || null,
@@ -174,7 +175,7 @@ async function sendPasswordResetEmail({ to, name, rawToken, expiresAt }) {
       });
       if (res.ok) {
         return {
-          delivered: true,
+          delivered: false,
           accepted: true,
           provider: 'webhook',
           providerReference: null,

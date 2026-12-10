@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahyan/core/network/api_client.dart';
+import 'package:sahyan/core/network/socket_client.dart';
 import 'package:sahyan/core/localization/app_locale_provider.dart';
 import 'package:sahyan/core/storage/secure_storage_service.dart';
 import 'package:sahyan/shared/models/user_model.dart';
@@ -860,13 +861,17 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(user: user);
   }
 
-  Future<void> logout() async {
+  Future<void> logout({bool allDevices = false}) async {
     if (_isLoggingOut) return;
     _isLoggingOut = true;
     try {
+      // Send logout request before clearing the bearer token so backend can revoke session/FCM tokens
+      try {
+        await apiClient.post('/auth/logout', body: {'allDevices': allDevices});
+      } catch (_) {}
       apiClient.setAuthToken(null);
       try {
-        await apiClient.post('/auth/logout');
+        SocketClient.instance.disconnect();
       } catch (_) {}
       if (repository is FirebaseAuthRepository) {
         try {

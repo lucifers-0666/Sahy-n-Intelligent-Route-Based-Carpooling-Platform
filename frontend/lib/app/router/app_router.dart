@@ -211,7 +211,7 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/reset-password',
       pageBuilder: (context, state) {
-        final token = state.extra as String?;
+        final token = state.uri.queryParameters['token'] ?? (state.extra as String?);
         return _buildFadeThroughPage(
           context: context,
           state: state,

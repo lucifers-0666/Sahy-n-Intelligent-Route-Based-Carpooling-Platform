@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+import '../../../../app/providers/user_mode_provider.dart';
 import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_radii.dart';
 import '../../../../core/localization/sahyan_language_selector.dart';
 import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/widgets/sahyan_button.dart';
 import '../../../../core/widgets/sahyan_text_field.dart';
+import '../../../../firebase_options.dart';
 import '../../../../shared/widgets/feedback/feedback_service.dart';
 import '../../../../shared/widgets/feedback/sahyan_legal_sheet.dart';
 import '../../../../shared/widgets/sahyan_logo.dart';
@@ -95,6 +97,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _agreedToTerms = false;
   bool _isPasswordFocused = false;
   bool _isSubmitting = false;
+  bool _isSigningUpWithGoogle = false;
 
   // Interaction / Blur Tracking
   bool _hasNameBlurred = false;
@@ -987,8 +990,109 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               isInvalid: !_isStep1Valid,
               onPressed: _handleStep1Continue,
             ),
+
+            if (DefaultFirebaseOptions.isConfigured) ...[
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  const Expanded(child: Divider(color: AppColors.border)),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Text(
+                      'OR',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: mutedColor,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
+                  ),
+                  const Expanded(child: Divider(color: AppColors.border)),
+                ],
+              ),
+              const SizedBox(height: 14),
+              _buildGoogleSignUpButton(isDark, textColor),
+            ],
           ],
         ),
+      ),
+    );
+  }
+
+  Future<void> _handleGoogleSignUp() async {
+    if (_isSigningUpWithGoogle) return;
+    setState(() => _isSigningUpWithGoogle = true);
+
+    try {
+      final success = await ref.read(authProvider.notifier).signInWithGoogle();
+
+      if (!mounted) return;
+      setState(() => _isSigningUpWithGoogle = false);
+
+      if (success) {
+        HapticFeedback.mediumImpact();
+        FeedbackService.success(context, 'Signed up with Google');
+        ref.read(userModeProvider.notifier).clearGuestMode();
+        final destination =
+            ref.read(userModeProvider).pendingProtectedIntent ?? '/home';
+        ref.read(userModeProvider.notifier).clearPendingIntent();
+        context.go(destination);
+      } else {
+        final errorMsg = ref.read(authProvider).errorMessage;
+        if (errorMsg != null && errorMsg.isNotEmpty) {
+          FeedbackService.error(context, errorMsg);
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _isSigningUpWithGoogle = false);
+        FeedbackService.error(context, e.toString());
+      }
+    }
+  }
+
+  Widget _buildGoogleSignUpButton(bool isDark, Color textColor) {
+    return SizedBox(
+      height: 48,
+      child: OutlinedButton(
+        onPressed: _isSigningUpWithGoogle ? null : _handleGoogleSignUp,
+        style: OutlinedButton.styleFrom(
+          side: BorderSide(
+            color: isDark ? AppColors.darkSurfaceHigh : AppColors.border,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadii.md),
+          ),
+        ),
+        child: _isSigningUpWithGoogle
+            ? const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'G',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: const Color(0xFF4285F4),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    'Sign Up with Google',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: textColor,
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }

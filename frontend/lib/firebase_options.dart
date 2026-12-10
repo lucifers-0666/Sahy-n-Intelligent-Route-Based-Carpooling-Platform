@@ -9,27 +9,27 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static const String _webApiKey = String.fromEnvironment(
     'FIREBASE_WEB_API_KEY',
-    defaultValue: '',
+    defaultValue: 'AIzaSyBJ7M6cIbUSWPnbDHvF8kOVA3sd3NAmuvU',
   );
   static const String _webAppId = String.fromEnvironment(
     'FIREBASE_WEB_APP_ID',
-    defaultValue: '',
+    defaultValue: '1:8393265454:web:668bf62e48e83913df2abf',
   );
   static const String _androidApiKey = String.fromEnvironment(
     'FIREBASE_ANDROID_API_KEY',
-    defaultValue: '',
+    defaultValue: 'AIzaSyA0lKJ9G_RS6nIo6UFC8Lr2MZEpXW7qsjo',
   );
   static const String _androidAppId = String.fromEnvironment(
     'FIREBASE_ANDROID_APP_ID',
-    defaultValue: '',
+    defaultValue: '1:8393265454:android:e5580e5a78a4f671df2abf',
   );
   static const String _projectId = String.fromEnvironment(
     'FIREBASE_PROJECT_ID',
-    defaultValue: 'sahyan-carpool',
+    defaultValue: 'sahyan-882e0',
   );
   static const String _messagingSenderId = String.fromEnvironment(
     'FIREBASE_MESSAGING_SENDER_ID',
-    defaultValue: '000000000000',
+    defaultValue: '8393265454',
   );
 
   /// Returns true if valid Firebase configuration values have been supplied.
@@ -84,7 +84,7 @@ class DefaultFirebaseOptions {
     messagingSenderId: _messagingSenderId,
     projectId: _projectId,
     authDomain: '$_projectId.firebaseapp.com',
-    storageBucket: '$_projectId.appspot.com',
+    storageBucket: '$_projectId.firebasestorage.app',
   );
 
   static const FirebaseOptions android = FirebaseOptions(
@@ -92,7 +92,7 @@ class DefaultFirebaseOptions {
     appId: _androidAppId,
     messagingSenderId: _messagingSenderId,
     projectId: _projectId,
-    storageBucket: '$_projectId.appspot.com',
+    storageBucket: '$_projectId.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
@@ -100,7 +100,7 @@ class DefaultFirebaseOptions {
     appId: '',
     messagingSenderId: _messagingSenderId,
     projectId: _projectId,
-    storageBucket: '$_projectId.appspot.com',
+    storageBucket: '$_projectId.firebasestorage.app',
     iosBundleId: 'com.sahyan.sahyan',
   );
 }

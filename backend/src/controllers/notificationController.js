@@ -1,4 +1,5 @@
 const Notification = require('../models/Notification');
+const User = require('../models/User');
 const mongoose = require('mongoose');
 
 /**
@@ -114,9 +115,97 @@ const deleteNotification = async (req, res, next) => {
   }
 };
 
+/**
+ * POST /api/v1/notifications/device-token
+ * Register or refresh an FCM device token for the authenticated user.
+ * Also removes that token from any other user record on account switch.
+ */
+const registerDeviceToken = async (req, res, next) => {
+  try {
+    const { token, platform = 'android', deviceId = '' } = req.body || {};
+    if (!token || typeof token !== 'string' || token.trim().length < 10) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid FCM device token is required',
+      });
+    }
+
+    const cleanToken = token.trim();
+    const validPlatform = ['android', 'ios', 'web'].includes(platform) ? platform : 'android';
+
+    // Disassociate this device token from any previous user (account switching safety)
+    await User.updateMany(
+      { _id: { $ne: req.user._id }, 'deviceTokens.token': cleanToken },
+      { $pull: { deviceTokens: { token: cleanToken } } }
+    );
+
+    // Remove existing entry for this token/deviceId on current user and push refreshed entry
+    await User.updateOne(
+      { _id: req.user._id },
+      { $pull: { deviceTokens: { token: cleanToken } } }
+    );
+    await User.updateOne(
+      { _id: req.user._id },
+      {
+        $push: {
+          deviceTokens: {
+            $each: [
+              {
+                token: cleanToken,
+                platform: validPlatform,
+                deviceId: String(deviceId || '').trim().slice(0, 128),
+                updatedAt: new Date(),
+              },
+            ],
+            $slice: -10, // Bound max stored device tokens per user
+          },
+        },
+      }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Device notification token registered',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * DELETE /api/v1/notifications/device-token
+ * Remove an FCM device token for the authenticated user
+ */
+const removeDeviceToken = async (req, res, next) => {
+  try {
+    const { token, deviceId } = req.body || {};
+    if (!token && !deviceId) {
+      return res.status(400).json({
+        success: false,
+        message: 'token or deviceId is required',
+      });
+    }
+
+    const pullCriteria = token ? { token: String(token).trim() } : { deviceId: String(deviceId).trim() };
+    await User.updateOne(
+      { _id: req.user._id },
+      { $pull: { deviceTokens: pullCriteria } }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Device notification token removed',
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   getNotifications,
   markAsRead,
   markAllAsRead,
   deleteNotification,
+  registerDeviceToken,
+  removeDeviceToken,
 };

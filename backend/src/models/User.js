@@ -179,6 +179,18 @@ const userSchema = new mongoose.Schema(
       type: Number,
       default: 0,
     },
+    lastLoginAt: {
+      type: Date,
+      default: null,
+    },
+    deviceTokens: [
+      {
+        token: { type: String, required: true },
+        platform: { type: String, enum: ['android', 'ios', 'web'], default: 'android' },
+        deviceId: { type: String, default: '' },
+        updatedAt: { type: Date, default: Date.now },
+      },
+    ],
   },
   {
     timestamps: true,

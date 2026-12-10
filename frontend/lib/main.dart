@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,6 +22,16 @@ void main() async {
       debugPrint('Firebase initialization note: $e');
     }
   }
+
+  // Global non-PII Flutter and platform error reporting hooks
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    debugPrint('[SahyanFlutterError] ${details.exceptionAsString()}');
+  };
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    debugPrint('[SahyanPlatformError] $error');
+    return true;
+  };
 
   runApp(ProviderScope(
     overrides: [

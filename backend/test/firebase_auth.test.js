@@ -240,3 +240,50 @@ test('PROVIDER LINKING: Successfully links an additional provider to authenticat
   assert.strictEqual(repeatRes.status, 200);
   assert.strictEqual(repeatData.message, 'Provider already linked to this profile.');
 });
+
+test('FCM DEVICE TOKEN: Registers, refreshes, and removes device token on logout', async () => {
+  const token = 'mock_firebase_uid101_newtraveler_+919876500001';
+  const fcmToken = 'fcm_test_device_token_abcdef1234567890';
+
+  // 1. Register FCM token
+  const regRes = await fetch(`${baseUrl}/notifications/device-token`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ token: fcmToken, platform: 'android', deviceId: 'pixel_emu_1' }),
+  });
+  assert.strictEqual(regRes.status, 200);
+
+  let user = await User.findOne({ firebaseUid: 'uid101' });
+  assert.ok(user.deviceTokens.some((d) => d.token === fcmToken));
+
+  // 2. Single-device logout removes the FCM token
+  const logoutRes = await fetch(`${baseUrl}/auth/logout`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ fcmToken }),
+  });
+  assert.strictEqual(logoutRes.status, 200);
+
+  user = await User.findOne({ firebaseUid: 'uid101' });
+  assert.strictEqual(user.deviceTokens.some((d) => d.token === fcmToken), false);
+});
+
+test('PRODUCTION SECURITY: Rejects mock_firebase_ tokens when NODE_ENV is production', async () => {
+  const { verifyFirebaseIdToken } = require('../src/config/firebase');
+  const prevEnv = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = 'production';
+    await assert.rejects(
+      () => verifyFirebaseIdToken('mock_firebase_uid101_fake_+919876500001'),
+      /Firebase Admin SDK/
+    );
+  } finally {
+    process.env.NODE_ENV = prevEnv;
+  }
+});

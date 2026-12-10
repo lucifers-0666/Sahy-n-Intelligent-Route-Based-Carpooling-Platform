@@ -1,4 +1,5 @@
-const admin = require('firebase-admin');
+const { initializeApp, getApps, cert } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
 const fs = require('fs');
 
 let initialized = false;
@@ -6,7 +7,7 @@ let mockMode = false;
 
 function initFirebase() {
   if (initialized) {
-    return admin;
+    return { getApps, getAuth };
   }
 
   try {
@@ -21,50 +22,68 @@ function initFirebase() {
       }
 
       if (serviceAccount) {
-        admin.initializeApp({
-          credential: admin.credential.cert(serviceAccount),
-        });
+        if (getApps().length === 0) {
+          initializeApp({
+            credential: cert(serviceAccount),
+          });
+        }
         initialized = true;
-        return admin;
+        return { getApps, getAuth };
       }
     }
 
     // 2. Check for discrete environment variables
     if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) {
-      admin.initializeApp({
-        credential: admin.credential.cert({
-          projectId: process.env.FIREBASE_PROJECT_ID,
-          clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-          privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
-        }),
-      });
+      if (getApps().length === 0) {
+        initializeApp({
+          credential: cert({
+            projectId: process.env.FIREBASE_PROJECT_ID,
+            clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+            privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+          }),
+        });
+      }
       initialized = true;
-      return admin;
+      return { getApps, getAuth };
+    }
+
+    // 2b. Initialize with Project ID for public JWKS ID token verification (no-cost Spark setup)
+    if (process.env.FIREBASE_PROJECT_ID && process.env.NODE_ENV !== 'test') {
+      if (getApps().length === 0) {
+        initializeApp({
+          projectId: process.env.FIREBASE_PROJECT_ID,
+        });
+      }
+      initialized = true;
+      return { getApps, getAuth };
     }
 
     // 3. Check for Application Default Credentials or existing apps
-    if (admin.apps && admin.apps.length > 0) {
+    if (getApps().length > 0) {
       initialized = true;
-      return admin;
+      return { getApps, getAuth };
     }
 
     // 4. Default initialize if standard GOOGLE_APPLICATION_CREDENTIALS exists
     if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
-      admin.initializeApp();
+      initializeApp();
       initialized = true;
-      return admin;
+      return { getApps, getAuth };
     }
 
-    // 5. In test or development without keys, enable mock verification
+    // 5. In test or non-production development without keys, enable mock verification
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('Firebase Admin SDK credentials are required in production.');
+    }
     mockMode = true;
     initialized = true;
     console.warn('[Firebase Admin Notice] No Firebase credentials found. Running in mock/development mode.');
-    return admin;
+    return { getApps, getAuth };
   } catch (error) {
     mockMode = true;
     initialized = true;
     console.warn(`[Firebase Admin Notice] Initialization error (${error.message}). Running in mock/development mode.`);
-    return admin;
+    return { getApps, getAuth };
   }
 }
 
@@ -80,8 +99,9 @@ async function verifyFirebaseIdToken(token) {
     throw new Error('Token must be a non-empty string');
   }
 
-  // Support simulated/mock token in test/dev environments
-  if (mockMode || process.env.NODE_ENV === 'test' || token.startsWith('mock_firebase_')) {
+  // Support simulated/mock token ONLY in non-production test/dev environments
+  const isProd = process.env.NODE_ENV === 'production';
+  if (!isProd && (mockMode || process.env.NODE_ENV === 'test' || token.startsWith('mock_firebase_'))) {
     if (token === 'expired_token' || token === 'mock_firebase_expired') {
       const err = new Error('Firebase ID token has expired');
       err.code = 'auth/id-token-expired';
@@ -113,15 +133,14 @@ async function verifyFirebaseIdToken(token) {
     }
   }
 
-  if (admin.apps && admin.apps.length > 0) {
-    return await admin.auth().verifyIdToken(token);
+  if (getApps().length > 0) {
+    return await getAuth().verifyIdToken(token);
   }
 
   throw new Error('Firebase Admin SDK is not configured with service credentials.');
 }
 
 module.exports = {
-  admin,
   initFirebase,
   verifyFirebaseIdToken,
   isMockMode: () => mockMode,
