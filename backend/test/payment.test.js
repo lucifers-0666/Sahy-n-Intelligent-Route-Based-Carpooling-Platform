@@ -200,10 +200,10 @@ test('3. Passenger successfully creates payment order with correct fee split (20
   const data = await res.json();
   assert.ok(data.transaction);
   assert.strictEqual(data.breakdown.baseFare, 350);
-  // Dynamic ContributionCalculationService: 4% capped at 20 => 14, 215km corridor toll split across 2 occupants => 70
+  // Dynamic ContributionCalculationService: 4% capped at 20 => 14, passenger segment (~198.9km) corridor toll split across 2 occupants => 65
   assert.strictEqual(data.breakdown.platformFee, 14);
-  assert.strictEqual(data.breakdown.tollSplit, 70);
-  assert.strictEqual(data.breakdown.total, 434);
+  assert.strictEqual(data.breakdown.tollSplit, 65);
+  assert.strictEqual(data.breakdown.total, 429);
   assert.strictEqual(data.breakdown.calculationVersion, 'v2_segment_policy');
   assert.strictEqual(data.transaction.isSandbox, true);
   assert.strictEqual(data.transaction.status, 'pending');

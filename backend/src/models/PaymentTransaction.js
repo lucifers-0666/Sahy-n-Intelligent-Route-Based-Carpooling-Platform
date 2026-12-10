@@ -48,7 +48,16 @@ const paymentTransactionSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'escrow_held', 'settled_to_driver', 'refunded', 'disputed', 'failed'],
+      enum: [
+        'pending',
+        'escrow_held',
+        'settled_to_driver',
+        'refund_processing',
+        'refunded',
+        'refund_failed',
+        'disputed',
+        'failed',
+      ],
       default: 'pending',
     },
     gatewayOrderId: {

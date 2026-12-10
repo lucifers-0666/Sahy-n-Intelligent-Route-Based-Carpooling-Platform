@@ -469,3 +469,77 @@ test('6. Payment reconciliation returns comprehensive financial audit state', as
   assert.ok(Array.isArray(reconData.reconciliation.transactions));
   assert.strictEqual(typeof reconData.reconciliation.reconciled, 'boolean');
 });
+
+test('7. Webhook rejects missing signature (401) and handles integer paise for INR 5 and INR 10', async () => {
+  const prevSecret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  const prevPaySecret = process.env.PAYMENT_WEBHOOK_SECRET;
+  try {
+    // 1. Missing configured secret fails closed with 503
+    delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    delete process.env.PAYMENT_WEBHOOK_SECRET;
+    const noSecretRes = await fetch(`${baseUrl}/payments/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventId: 'evt_no_secret' }),
+    });
+    assert.strictEqual(noSecretRes.status, 503);
+
+    // 2. Missing signature header fails with 401
+    const webhookSecret = 'strict_paise_test_secret';
+    process.env.RAZORPAY_WEBHOOK_SECRET = webhookSecret;
+    const missingSigRes = await fetch(`${baseUrl}/payments/webhook`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ eventId: 'evt_missing_sig' }),
+    });
+    assert.strictEqual(missingSigRes.status, 401);
+
+    // 3. Razorpay entity amount in paise: INR 5 = 500 paise, INR 10 = 1000 paise
+    for (const inr of [5, 10]) {
+      const tx = await PaymentTransaction.create({
+        bookingId: testBooking._id,
+        passengerId: passengerUser._id,
+        driverId: driverUser._id,
+        amount: inr,
+        platformFee: 0,
+        paymentMethod: 'upi',
+        isSandbox: true,
+        status: 'pending',
+      });
+
+      const eventId = `evt_paise_${inr}_${Date.now()}`;
+      const bodyStr = JSON.stringify({
+        event: 'payment.captured',
+        eventId,
+        payload: {
+          payment: {
+            entity: {
+              id: `pay_${inr}`,
+              amount: inr * 100, // 500 or 1000 paise
+              currency: 'INR',
+              notes: { transactionId: tx._id.toString() },
+            },
+          },
+        },
+      });
+      const sig = crypto.createHmac('sha256', webhookSecret).update(bodyStr).digest('hex');
+
+      const res = await fetch(`${baseUrl}/payments/webhook`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-razorpay-signature': sig,
+        },
+        body: bodyStr,
+      });
+      assert.strictEqual(res.status, 200);
+      const updated = await PaymentTransaction.findById(tx._id);
+      assert.strictEqual(updated.status, 'escrow_held');
+    }
+  } finally {
+    if (prevSecret !== undefined) process.env.RAZORPAY_WEBHOOK_SECRET = prevSecret;
+    else delete process.env.RAZORPAY_WEBHOOK_SECRET;
+    if (prevPaySecret !== undefined) process.env.PAYMENT_WEBHOOK_SECRET = prevPaySecret;
+    else delete process.env.PAYMENT_WEBHOOK_SECRET;
+  }
+});

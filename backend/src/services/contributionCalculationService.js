@@ -58,11 +58,8 @@ function calculateBookingCheckoutBreakdown({ booking, ride }) {
   const rideBookedSeats = Math.max(requestedSeats, Math.round(Number(ride?.bookedSeats || requestedSeats)));
   const occupantCount = Math.max(2, rideBookedSeats + 1);
 
-  // Determine shared route distance in km
+  // Determine passenger-specific shared route distance in km (prefer segment pickup->drop before full ride fallback)
   let sharedDistanceKm = Number(booking?.sharedDistanceKm) || 0;
-  if (sharedDistanceKm <= 0 && ride?.route?.distanceMeters > 0) {
-    sharedDistanceKm = Number(ride.route.distanceMeters) / 1000;
-  }
   if (
     sharedDistanceKm <= 0 &&
     booking?.pickup?.latitude != null &&
@@ -75,7 +72,23 @@ function calculateBookingCheckoutBreakdown({ booking, ride }) {
       Number(booking.drop.longitude)
     );
   }
+  if (sharedDistanceKm <= 0 && ride?.route?.distanceMeters > 0) {
+    sharedDistanceKm = Number(ride.route.distanceMeters) / 1000;
+  }
   sharedDistanceKm = Math.max(0, Math.round(sharedDistanceKm * 10) / 10);
+
+  // Optional vehicle-specific fuel/energy reference estimate for transparency
+  const fuelType = ride?.vehicle?.fuelType || 'petrol';
+  const defaultMileage = fuelType === 'electric' ? 6.5 : fuelType === 'diesel' ? 18 : 15;
+  const mileage = Number(ride?.vehicle?.mileage) > 0 ? Number(ride.vehicle.mileage) : defaultMileage;
+  const fuelPrice =
+    fuelType === 'electric'
+      ? Number(process.env.SAHYAN_EV_RATE_INR || 10)
+      : Number(process.env.SAHYAN_FUEL_PRICE_INR || 96);
+  const estimatedSegmentFuelPerSeat =
+    sharedDistanceKm > 0 && mileage > 0
+      ? Math.round(((sharedDistanceKm / mileage) * fuelPrice) / occupantCount)
+      : 0;
 
   // Configurable platform contribution fee (defaults to 0 for pure P2P unless configured)
   const envPlatformFee = process.env.SAHYAN_PLATFORM_FEE_INR;
@@ -123,6 +136,8 @@ function calculateBookingCheckoutBreakdown({ booking, ride }) {
     isEstimatedToll,
     assumptions: {
       model: 'peer_fuel_cost_sharing',
+      fuelType,
+      estimatedSegmentFuelPerSeat,
       platformFeePolicy: envPlatformFee !== undefined ? 'env_configured' : 'capped_4pct_max_20',
       tollPolicy: ride?.tollFree
         ? 'toll_free_route'

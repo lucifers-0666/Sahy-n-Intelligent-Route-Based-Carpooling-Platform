@@ -35,13 +35,19 @@ exports.createOrder = async (req, res) => {
       });
     }
 
-    // Idempotency check for payment order
+    // Idempotency check for payment order (must match bookingId as well as user & key)
     if (idempotencyKey && typeof idempotencyKey === 'string') {
       const existingTx = await PaymentTransaction.findOne({
         idempotencyKey: idempotencyKey.trim(),
         passengerId: userId,
       });
       if (existingTx) {
+        if (existingTx.bookingId.toString() !== bookingId.toString()) {
+          return res.status(409).json({
+            success: false,
+            error: 'Idempotency key is already bound to a different booking.',
+          });
+        }
         return res.status(200).json({
           success: true,
           message: 'Payment order already created (Idempotent response)',
@@ -304,8 +310,23 @@ exports.handlePaymentWebhook = async (req, res) => {
 
     const webhookSecret =
       process.env.PAYMENT_WEBHOOK_SECRET ||
-      process.env.RAZORPAY_WEBHOOK_SECRET ||
-      'sahyan_webhook_secret_key';
+      process.env.RAZORPAY_WEBHOOK_SECRET;
+
+    if (!webhookSecret || webhookSecret.trim() === '') {
+      return res.status(503).json({
+        success: false,
+        error: 'Payment webhook secret is not configured. Webhook processing is disabled.',
+      });
+    }
+
+    if (!signature || typeof signature !== 'string' || signature.trim() === '') {
+      await AuditLog.create({
+        action: 'WEBHOOK_REJECTED',
+        actorRole: 'gateway',
+        reason: 'Webhook rejected due to missing cryptographic signature header',
+      });
+      return res.status(401).json({ success: false, error: 'Missing webhook signature' });
+    }
 
     const payload = req.body || {};
     const eventId =
@@ -318,31 +339,36 @@ exports.handlePaymentWebhook = async (req, res) => {
       return res.status(400).json({ success: false, error: 'Missing eventId in webhook payload' });
     }
 
-    // Cryptographic signature check (when secret configured or signature present)
-    if (signature) {
-      const payloadString =
-        req.rawBody && typeof req.rawBody.toString === 'function'
-          ? req.rawBody.toString('utf8')
-          : typeof req.rawBody === 'string'
-          ? req.rawBody
-          : JSON.stringify(payload);
+    // Verify cryptographic HMAC SHA256 signature against raw request body
+    const payloadString =
+      req.rawBody && typeof req.rawBody.toString === 'function'
+        ? req.rawBody.toString('utf8')
+        : typeof req.rawBody === 'string'
+        ? req.rawBody
+        : JSON.stringify(payload);
 
-      const expectedSignature = crypto
-        .createHmac('sha256', webhookSecret)
-        .update(payloadString)
-        .digest('hex');
+    const expectedSignature = crypto
+      .createHmac('sha256', webhookSecret.trim())
+      .update(payloadString)
+      .digest('hex');
 
-      const sigBuf = Buffer.from(signature);
-      const expBuf = Buffer.from(expectedSignature);
-      if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
-        await AuditLog.create({
-          action: 'WEBHOOK_REJECTED',
-          actorRole: 'gateway',
-          reason: 'Webhook rejected due to cryptographic signature mismatch',
-          metadata: { eventId, signatureProvided: signature },
-        });
-        return res.status(401).json({ success: false, error: 'Invalid webhook signature' });
-      }
+    const sigBuf = Buffer.from(signature.trim());
+    const expBuf = Buffer.from(expectedSignature);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      await AuditLog.create({
+        action: 'WEBHOOK_REJECTED',
+        actorRole: 'gateway',
+        reason: 'Webhook rejected due to cryptographic signature mismatch',
+        metadata: { eventId },
+      });
+      return res.status(401).json({ success: false, error: 'Invalid webhook signature' });
+    }
+
+    // Validate supported event types if present
+    const eventType = payload.event || payload.status;
+    const supportedEvents = ['payment.captured', 'order.paid', 'captured', 'paid'];
+    if (eventType && !supportedEvents.includes(String(eventType).toLowerCase())) {
+      return res.status(400).json({ success: false, error: `Unsupported webhook event type: ${eventType}` });
     }
 
     // Deduplication check: prevent processing duplicate webhook events
@@ -357,10 +383,14 @@ exports.handlePaymentWebhook = async (req, res) => {
       });
     }
 
-    // Extract transaction identifier and amounts
+    // Extract transaction identifier and amounts using explicit integer minor units (paise)
     let transactionId = payload.transactionId;
     let orderId = payload.orderId || payload.order_id;
-    let amount = payload.amount;
+    let amountPaise = payload.amountPaise !== undefined
+      ? Math.round(Number(payload.amountPaise))
+      : payload.amount !== undefined
+      ? Math.round(Number(payload.amount) * 100)
+      : undefined;
     let currency = payload.currency || 'INR';
 
     if (payload.payload && payload.payload.payment && payload.payload.payment.entity) {
@@ -371,8 +401,9 @@ exports.handlePaymentWebhook = async (req, res) => {
       if (entity.order_id) {
         orderId = entity.order_id;
       }
+      // Razorpay gateway entity.amount is always in integer paise
       if (entity.amount !== undefined) {
-        amount = entity.amount > 1000 ? entity.amount / 100 : entity.amount;
+        amountPaise = Math.round(Number(entity.amount));
       }
       if (entity.currency) {
         currency = entity.currency;
@@ -396,18 +427,29 @@ exports.handlePaymentWebhook = async (req, res) => {
       });
     }
 
-    // Currency and Amount match verification
+    // Prevent late webhooks from resurrecting already refunded/settled transactions
+    if (['refunded', 'refund_processing', 'settled_to_driver'].includes(transaction.status)) {
+      return res.status(200).json({
+        success: true,
+        received: true,
+        ignored: true,
+        message: `Webhook ignored because transaction is already in terminal/post-escrow state '${transaction.status}'.`,
+      });
+    }
+
+    // Currency and Integer Paise Amount match verification
     if (currency.toUpperCase() !== 'INR') {
       return res.status(400).json({ success: false, error: 'Currency mismatch. Expected INR' });
     }
 
-    if (amount !== undefined && Math.abs(Number(amount) - transaction.amount) > 0.01) {
+    const expectedPaise = Math.round(transaction.amount * 100);
+    if (amountPaise !== undefined && (!Number.isFinite(amountPaise) || amountPaise !== expectedPaise)) {
       await AuditLog.create({
         action: 'WEBHOOK_REJECTED',
         actorRole: 'gateway',
-        reason: `Webhook amount mismatch: received ${amount}, expected ${transaction.amount}`,
+        reason: `Webhook amount mismatch: received ${amountPaise} paise, expected ${expectedPaise} paise`,
         bookingId: transaction.bookingId,
-        metadata: { eventId, receivedAmount: amount, expectedAmount: transaction.amount },
+        metadata: { eventId, receivedPaise: amountPaise, expectedPaise },
       });
       return res.status(400).json({ success: false, error: 'Webhook amount mismatch' });
     }
@@ -580,6 +622,7 @@ exports.refundTransaction = async (req, res) => {
     }
 
     let refundId;
+    let nextRefundStatus = 'refunded';
     if (tx.isSandbox) {
       refundId = `sandbox_rfnd_${tx._id}_${Date.now()}`;
     } else {
@@ -599,6 +642,8 @@ exports.refundTransaction = async (req, res) => {
           },
         });
         refundId = liveRefund.id;
+        // Distinguish pending gateway settlement vs confirmed processed refund
+        nextRefundStatus = liveRefund.status === 'processed' ? 'refunded' : 'refund_processing';
       } catch (gwErr) {
         return res.status(502).json({
           success: false,
@@ -607,14 +652,14 @@ exports.refundTransaction = async (req, res) => {
       }
     }
 
-    tx.status = 'refunded';
+    tx.status = nextRefundStatus;
     tx.refundId = refundId;
     tx.refundAmount = tx.amount;
-    tx.refundedAt = new Date();
+    tx.refundedAt = nextRefundStatus === 'refunded' ? new Date() : null;
     await tx.save();
 
     if (booking) {
-      booking.paymentStatus = 'refunded';
+      booking.paymentStatus = nextRefundStatus === 'refunded' ? 'refunded' : booking.paymentStatus;
       await booking.save();
     }
 

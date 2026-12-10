@@ -536,7 +536,9 @@ test.describe('Sahyān Trust, Fraud Prevention & Payment Integrity Suite', () =>
       status: 'pending',
     });
 
-    const webhookSecret = process.env.PAYMENT_WEBHOOK_SECRET || 'sahyan_webhook_secret_key';
+    const prevWebhookSecret = process.env.PAYMENT_WEBHOOK_SECRET;
+    const webhookSecret = prevWebhookSecret || 'test_fraud_suite_webhook_secret_123';
+    process.env.PAYMENT_WEBHOOK_SECRET = webhookSecret;
     const eventId = 'evt_razorpay_998877';
 
     const payload = {
