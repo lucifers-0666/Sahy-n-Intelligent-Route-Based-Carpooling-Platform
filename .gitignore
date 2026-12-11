@@ -95,6 +95,7 @@ GoogleService-Info.plist
 scratch/
 videos/
 vlc-help.txt
+.playwright-mcp/
 
 # Design kits and previews
 JoyRide - Ride-Sharing App UI Kit (Preview)/
