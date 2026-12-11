@@ -3,7 +3,7 @@
 [![Backend Test Suite](https://img.shields.io/badge/Backend%20Tests-299%20Passed-0B5D4B?style=flat-square&logo=node.js)](backend/)
 [![Frontend Test Suite](https://img.shields.io/badge/Frontend%20Tests-496%20Passed-0B5D4B?style=flat-square&logo=flutter)](frontend/)
 [![Dart Analyzer](https://img.shields.io/badge/Dart%20Analyzer-0%20Issues-brightgreen?style=flat-square&logo=dart)](frontend/)
-[![Architecture](https://img.shields.io/badge/Architecture-REST%20%2B%20Socket.IO%20%2B%20OSRM-0B5D4B?style=flat-square)](LOCATION_SETUP.md)
+[![Architecture](https://img.shields.io/badge/Architecture-REST%20%2B%20Socket.IO%20%2B%20OSRM-0B5D4B?style=flat-square)](docs/LOCATION_SETUP.md)
 
 Sahyān (सह्यान) is a route-based peer-to-peer carpooling platform connecting vehicle owners travelling along predetermined highway corridors with passengers heading along the same route. By sharing unoccupied vehicle seats, drivers and passengers equitably distribute travel fuel and toll contributions, lowering carbon emissions and congestion without commercial on-demand taxi exploitation.
 
@@ -27,10 +27,11 @@ Sahyān (सह्यान) is a route-based peer-to-peer carpooling platform c
 
 | Layer | Technologies |
 |---|---|
-| Mobile Client | Flutter 3.x, Dart, Riverpod State Management, GoRouter, FlutterMap, latlong2, Geolocator |
-| Backend Core | Node.js, Express.js REST API, Socket.IO Real-Time Engine, JWT, bcryptjs |
+| Mobile & Web Client | Flutter 3.x, Dart, Riverpod, GoRouter, FlutterMap, latlong2, Geolocator, Firebase Auth, Google Sign-In |
+| Admin Web Console | React 18, TypeScript, Vite, Tailwind CSS, Lucide Icons, Socket.IO Client |
+| Backend Core | Node.js, Express.js REST API, Socket.IO Real-Time Engine, Firebase Admin SDK (v14), JWT, bcryptjs |
 | Geospatial Routing | OSRM (Open Source Routing Machine), Nominatim OpenStreetMap Geocoding |
-| Database | MongoDB Atlas with GeoJSON 2dsphere Geospatial Indexing, Mongoose ODM |
+| Database | MongoDB (Mongoose ODM with 2dsphere Geospatial Indexing) + `mongodb-memory-server` dev fallback |
 | Design System | Sahyān Luxury Light / Bento UI (Deep Emerald `#0B5D4B`, Soft Mint `#A7E8D2`, Light Surface `#F2F7F4`, Plus Jakarta Sans) |
 
 ---
@@ -58,25 +59,43 @@ For local development on a physical Android handset connected via USB:
 ```
 Sahyān_MCA_APP/
 ├── backend/                   # Node.js & Express.js REST + Socket.IO Server
+│   ├── scripts/               # Demo corridor seed scripts
 │   ├── src/
-│   │   ├── config/            # Database & JWT configurations
-│   │   ├── controllers/       # Auth, Rides, Bookings, Vehicles, Payments, Admin, Reviews
-│   │   ├── middleware/        # Authentication, Authorization, Validation & Error Handlers
-│   │   ├── models/            # User, Vehicle, Ride, Booking, Payment, Message, Review
-│   │   ├── routes/            # REST API route definitions
-│   │   ├── services/          # Route Match Engine, OSRM Provider, Nominatim Service
+│   │   ├── config/            # Database (with dev fallback) & Firebase Admin v14 config
+│   │   ├── controllers/       # Auth, Rides, Bookings, Vehicles, Payments, Admin, Notifications, Tickets
+│   │   ├── middleware/        # Dual-mode Auth (JWT + Firebase), RBAC, Rate Limiter & Error Handlers
+│   │   ├── models/            # 11 Mongoose models (User, Vehicle, Ride, Booking, PaymentTransaction, etc.)
+│   │   ├── routes/            # REST API v1 route definitions
+│   │   ├── services/          # Route Match Engine, OSRM, Nominatim, OTP, Email, FCM & Socket.IO
 │   │   └── utils/             # Polyline & Geometric algorithms
 │   └── test/                  # 299 Automated Unit & Integration Tests
 │
-├── frontend/                  # Flutter Cross-Platform Mobile Application
+├── frontend/                  # Flutter Cross-Platform Mobile & Web Application
 │   ├── lib/
 │   │   ├── app/               # Router, Theme (AppColors, AppRadii, AppTypography) & Global Providers
-│   │   ├── core/              # Network (ApiClient, SocketClient), Telemetry & Design System
-│   │   ├── features/          # Auth, Rides, Bookings, Payments, Messages, Safety, Admin
+│   │   ├── core/              # Network (ApiClient, SocketClient), Localization & Design System
+│   │   ├── features/          # Auth (Google/OTP/Email), Rides, Bookings, Trip, Payments, Messaging, Vehicles
 │   │   └── shared/            # Bento Grid Widgets, FlutterMap (SahyanRouteMap), SahyanLogo
-│   └── test/                  # 496 Widget, Layout, Telematics, Route & Responsive Tests
+│   └── test/                  # Widget, Layout, Telematics, Route & Responsive Tests
 │
-└── docs/                      # MCA Major Project Documentation & Architecture Reports
+├── admin-web/                 # React + TypeScript + Vite Admin Operations Console
+│   └── src/
+│       ├── components/        # CorridorMapWidget, DriverKycDrawer, SosIncidentModal, AuditLogsTab, etc.
+│       ├── context/           # Admin AuthContext & RBAC session state
+│       ├── screens/           # LoginScreen, DashboardScreen
+│       └── services/          # Typed Admin API client & Socket.IO telemetry
+│
+├── scripts/                   # Project utility scripts (launcher icons, emulator helper)
+├── docs/                      # Architecture, API, Database, Firebase & MCA SRS Documentation
+│   ├── SAHYAN_MCA_PROJECT_REPORT.docx
+│   ├── SAHYAN_MCA_PROJECT_REPORT.pdf
+│   ├── API_DOCUMENTATION.md
+│   ├── DATABASE_SCHEMA.md
+│   ├── FIREBASE_SETUP_GUIDE.md
+│   ├── GPS_ARCHITECTURE.md
+│   ├── LOCATION_SETUP.md
+│   └── SYSTEM_ARCHITECTURE.md
+└── firebase.json              # Firebase Auth provider config (no-cost Spark plan)
 ```
 
 ---
@@ -115,6 +134,15 @@ flutter test
 flutter build apk --debug
 ```
 
+### 3. Admin Web Console Setup
+```bash
+cd admin-web
+npm install
+npm run dev
+```
+- Opens at `http://localhost:3000` (proxies `/api` and `/socket.io` to `http://127.0.0.1:5000`).
+- In local development, if no admin exists in MongoDB, `backend/src/config/db.js` automatically seeds a verified Super Admin (`admin@sahyan.app` / `Admin@123456`, configurable via `DEV_ADMIN_EMAIL` and `DEV_ADMIN_PASSWORD`).
+
 ---
 
 ## Verification and Test Summary
@@ -135,7 +163,12 @@ flutter build apk --debug
 ---
 
 ## Project Documentation
-- LOCATION_SETUP.md: Complete Free/Open-Source Location and Routing Architecture Guide
-- BRAND_IDENTITY.md: Official Sahyān Brand Identity, Color Specifications, and Logo Usage
+- [MCA Project Report / SRS (DOCX)](docs/SAHYAN_MCA_PROJECT_REPORT.docx) & [PDF](docs/SAHYAN_MCA_PROJECT_REPORT.pdf)
+- [System Architecture](docs/SYSTEM_ARCHITECTURE.md)
+- [API Documentation](docs/API_DOCUMENTATION.md)
+- [Database Schema](docs/DATABASE_SCHEMA.md)
+- [Firebase Setup Guide](docs/FIREBASE_SETUP_GUIDE.md)
+- [Location & Routing Setup](docs/LOCATION_SETUP.md) & [GPS Architecture](docs/GPS_ARCHITECTURE.md)
+- [Asset Licenses](docs/ASSET_LICENSES.md)
 
 License: MIT License.
