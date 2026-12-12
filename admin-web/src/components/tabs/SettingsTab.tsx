@@ -1,161 +1,188 @@
-import React from 'react';
-import {
-  Server,
-  Database,
-  Radio,
-  Map,
-  ShieldCheck,
-  CheckCircle2,
-  Lock,
-} from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { adminApi } from '../../services/api';
+import { RefreshCw } from 'lucide-react';
 
-interface SettingsTabProps {
-  dbConnected: boolean;
-}
+export const SettingsTab: React.FC = () => {
+  const [subTab, setSubTab] = useState<'api' | 'realtime' | 'auth' | 'mapping'>('api');
+  const [telemetry, setTelemetry] = useState<any | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-export const SettingsTab: React.FC<SettingsTabProps> = ({ dbConnected }) => {
+  const load = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await adminApi.getSystemTelemetry();
+      setTelemetry(res);
+    } catch (err: any) {
+      setError(err.message || 'Unable to fetch system health telemetry.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  const badge = (state: string | undefined) => {
+    const val = (state || 'unknown').toLowerCase();
+    const cls =
+      val === 'healthy' || val === 'operational'
+        ? 'bg-[#EBF3F0] text-[#124D40] border-[#D1E7E0]'
+        : val === 'configured'
+        ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
+        : val === 'degraded'
+        ? 'bg-[#FFFBEB] text-[#B45309] border-[#FDE68A]'
+        : val === 'unavailable' || val === 'disconnected'
+        ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
+        : 'bg-[#F7F8FA] text-[#667085] border-[#DDE1E5]';
+    return (
+      <span className={`inline-flex px-2 py-0.5 rounded text-xs font-medium border capitalize ${cls}`}>
+        {val}
+      </span>
+    );
+  };
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-extrabold text-textMain tracking-tight">
-          System Architecture & Operational Health
-        </h1>
-        <p className="text-xs text-textMuted font-medium mt-0.5">
-          Diagnostics for the Node.js API, MongoDB Atlas cluster, Socket.IO telematics pipeline, and OpenStreetMap engines.
-        </p>
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-[#18232B]">System health</h1>
+          <p className="text-[13px] text-[#667085]">
+            Live diagnostics for API, database, Socket.IO telematics, authentication, and mapping
+          </p>
+        </div>
+        <button
+          onClick={load}
+          disabled={loading}
+          className="h-9 px-3 bg-white border border-[#DDE1E5] rounded-md text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[#F7F8FA]"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          Run check
+        </button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Core Backend Service */}
-        <div className="bg-white p-5 rounded-2xl border border-surface-subtle shadow-xs space-y-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-forest-light flex items-center justify-center text-forest">
-              <Server className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-textMain">Node.js Express API Subsystem</h2>
-              <p className="text-[11px] text-textMuted">REST API Engine & Microservice Layer</p>
-            </div>
-          </div>
-
-          <div className="space-y-2 text-xs divide-y divide-surface-subtle pt-2">
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Service Port:</span>
-              <span className="font-mono font-bold text-textMain">5000</span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Environment:</span>
-              <span className="font-mono font-bold text-forest">Production / Node 24</span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Authentication Mode:</span>
-              <span className="font-mono font-bold text-textMain">JWT (HS256) with Role-Based Guard</span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Fail-Closed Middleware:</span>
-              <span className="text-emerald-700 font-bold flex items-center space-x-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Enforced (401/403 Strict)</span>
-              </span>
-            </div>
-          </div>
-        </div>
-
-        {/* Database */}
-        <div className="bg-white p-5 rounded-2xl border border-surface-subtle shadow-xs space-y-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center text-emerald-700">
-              <Database className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-textMain">MongoDB Database Engine</h2>
-              <p className="text-[11px] text-textMuted">Geospatial 2dsphere Indexed Primary Store</p>
-            </div>
-          </div>
-
-          <div className="space-y-2 text-xs divide-y divide-surface-subtle pt-2">
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Cluster Connection:</span>
-              <span className="font-bold text-emerald-700 flex items-center space-x-1">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span>{dbConnected ? 'Online & Synchronized' : 'Connecting'}</span>
-              </span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Geospatial Indexing:</span>
-              <span className="font-mono font-bold text-textMain">2dsphere on Origin/Destination</span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Database Name:</span>
-              <span className="font-mono font-bold text-textMain">sahyan</span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Data Isolation:</span>
-              <span className="text-emerald-700 font-bold">Strict User/Driver Isolation</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Telematics Pipeline */}
-        <div className="bg-white p-5 rounded-2xl border border-surface-subtle shadow-xs space-y-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center text-blue-700">
-              <Radio className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-textMain">Socket.IO Telematics Pipeline</h2>
-              <p className="text-[11px] text-textMuted">Real-Time Vehicle Position Broadcasting</p>
-            </div>
-          </div>
-
-          <div className="space-y-2 text-xs divide-y divide-surface-subtle pt-2">
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Driver Room Handshake:</span>
-              <span className="font-bold text-textMain">JWT-Verified Room Join</span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Location Broadcast Rate:</span>
-              <span className="font-mono font-bold text-textMain">~1.5s Interpolation Delta</span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Unauthorized Eavesdropping:</span>
-              <span className="text-emerald-700 font-bold">Strictly Blocked by Room Auth</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Open-Source Mapping Stack */}
-        <div className="bg-white p-5 rounded-2xl border border-surface-subtle shadow-xs space-y-4">
-          <div className="flex items-center space-x-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-50 flex items-center justify-center text-teal-700">
-              <Map className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-sm font-bold text-textMain">Free & Open Mapping Infrastructure</h2>
-              <p className="text-[11px] text-textMuted">Zero Paid API Billable Dependencies</p>
-            </div>
-          </div>
-
-          <div className="space-y-2 text-xs divide-y divide-surface-subtle pt-2">
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Tile Server:</span>
-              <span className="font-mono font-bold text-textMain">OpenStreetMap Carto Vector Tiles</span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Routing Engine:</span>
-              <span className="font-mono font-bold text-textMain">OSRM (Open Source Routing Machine)</span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Geocoding Service:</span>
-              <span className="font-mono font-bold text-textMain">Nominatim Open Search Engine</span>
-            </div>
-            <div className="flex justify-between py-1.5">
-              <span className="text-textMuted">Paid Google Maps Usage:</span>
-              <span className="text-emerald-700 font-bold">0% (Completely Free & Sovereign)</span>
-            </div>
-          </div>
-        </div>
+      <div className="flex border-b border-[#DDE1E5] gap-4 text-[13px]">
+        {[
+          { id: 'api', label: 'API & Database' },
+          { id: 'realtime', label: 'Real-Time Services' },
+          { id: 'auth', label: 'Auth & Notifications' },
+          { id: 'mapping', label: 'Mapping' },
+        ].map((t) => (
+          <button
+            key={t.id}
+            onClick={() => setSubTab(t.id as any)}
+            className={`pb-2.5 font-medium border-b-2 transition-colors ${
+              subTab === t.id
+                ? 'border-[#124D40] text-[#124D40]'
+                : 'border-transparent text-[#667085] hover:text-[#18232B]'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
+
+      {error && (
+        <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-md text-xs text-[#991B1B]">
+          {error}
+        </div>
+      )}
+
+      {!loading && telemetry && (
+        <div className="bg-white border border-[#DDE1E5] rounded-lg p-5 divide-y divide-[#EDEFF2] text-[13px]">
+          {subTab === 'api' && (
+            <>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">Database connection</span>
+                {badge(telemetry.database?.status)}
+              </div>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">Database ping latency</span>
+                <span className="font-mono text-xs text-[#18232B] tabular-nums">
+                  {telemetry.database?.latencyMs !== null && telemetry.database?.latencyMs !== undefined
+                    ? `${telemetry.database.latencyMs} ms`
+                    : 'Unavailable'}
+                </span>
+              </div>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">API uptime</span>
+                <span className="font-mono text-xs text-[#18232B] tabular-nums">
+                  {telemetry.uptimeSeconds} s
+                </span>
+              </div>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">Memory (RSS / Heap Used)</span>
+                <span className="font-mono text-xs text-[#18232B] tabular-nums">
+                  {telemetry.memory?.rssMb} MB / {telemetry.memory?.heapUsedMb} MB
+                </span>
+              </div>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">Checked at</span>
+                <span className="font-mono text-xs text-[#667085]">
+                  {new Date(telemetry.serverTime).toLocaleString()}
+                </span>
+              </div>
+            </>
+          )}
+
+          {subTab === 'realtime' && (
+            <>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">Socket.IO telematics</span>
+                {badge(telemetry.telematics?.status)}
+              </div>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">Active ride rooms</span>
+                <span className="font-mono text-xs text-[#18232B] tabular-nums">
+                  {telemetry.telematics?.activeSocketRooms ?? 0}
+                </span>
+              </div>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">Transport protocol</span>
+                <span className="font-mono text-xs text-[#18232B]">
+                  {telemetry.telematics?.protocol || 'Socket.IO'}
+                </span>
+              </div>
+            </>
+          )}
+
+          {subTab === 'auth' && (
+            <>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">Firebase Auth</span>
+                {badge(telemetry.services?.firebaseAuth === 'configured' ? 'configured' : 'unknown')}
+              </div>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">SMS / OTP Gateway</span>
+                {badge(telemetry.services?.smsGateway === 'live_fast2sms' ? 'configured' : 'degraded')}
+              </div>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">JWT Signing Key</span>
+                {badge(telemetry.services?.jwtSignature ? 'configured' : 'unavailable')}
+              </div>
+            </>
+          )}
+
+          {subTab === 'mapping' && (
+            <>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">Tile & Routing Engine</span>
+                <span className="font-mono text-xs text-[#18232B]">OpenStreetMap + OSRM</span>
+              </div>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">Geocoding Service</span>
+                <span className="font-mono text-xs text-[#18232B]">Nominatim</span>
+              </div>
+              <div className="py-3 flex justify-between items-center">
+                <span className="text-[#667085]">External probe status</span>
+                {badge('unknown')}
+              </div>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 };
