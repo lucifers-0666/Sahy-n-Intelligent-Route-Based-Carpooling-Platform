@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
-const { authenticate, adminAuth, requireRole } = require('../middleware/authMiddleware');
+const { authenticate, adminAuth, requirePermission } = require('../middleware/authMiddleware');
 const { maskAdminPii } = require('../middleware/piiMasking');
+const { PERMISSIONS } = require('../config/permissions');
 const {
   getAdminStats,
   getUsers,
@@ -33,69 +34,121 @@ const {
   getCorridorTelemetry,
   updateUserRole,
 } = require('../controllers/adminController');
+const {
+  getMyAdminProfile,
+  updateMyAdminProfile,
+  changeMyAdminPassword,
+  toggleMyMfa,
+  getMySessions,
+  revokeMySession,
+  getMyActivity,
+  getStaff,
+  inviteStaff,
+  acceptStaffInvite,
+  suspendOrReactivateStaff,
+  revokeStaffSessions,
+  getRolesAndPermissions,
+  createCustomRole,
+  updateCustomRole,
+  getAdminVehicles,
+  verifyAdminVehicle,
+  getAnnouncements,
+  createAnnouncement,
+  publishAnnouncement,
+  getServiceAreas,
+  updateServiceAreas,
+  globalAdminSearch,
+} = require('../controllers/adminGovernanceController');
 
-// All admin routes require authentication and admin role
+// Public staff invitation acceptance endpoint (token-protected)
+router.post('/staff/accept-invite', acceptStaffInvite);
+
+// All other admin routes require authentication and an active administrative role
 router.use(authenticate, adminAuth);
 
-// Core statistics
-router.get('/stats', getAdminStats);
+// Administrator self-service profile, security & sessions
+router.get('/me', getMyAdminProfile);
+router.patch('/me/profile', updateMyAdminProfile);
+router.post('/me/change-password', changeMyAdminPassword);
+router.post('/me/mfa', toggleMyMfa);
+router.get('/me/sessions', getMySessions);
+router.delete('/me/sessions/:sessionId', revokeMySession);
+router.get('/me/activity', getMyActivity);
+
+// Permission-aware global search
+router.get('/search', globalAdminSearch);
+
+// Core statistics & analytics
+router.get('/stats', requirePermission(PERMISSIONS.ANALYTICS_READ), getAdminStats);
+router.get('/revenue-stats', requirePermission(PERMISSIONS.FINANCE_READ), getRevenueStats);
 
 // User management (PII automatically masked by default)
-router.get('/users', maskAdminPii, getUsers);
-router.patch('/users/:id/verify', verifyDriver);
-router.patch('/users/:id/suspend', requireRole(['super_admin', 'safety_officer']), suspendDriver);
-router.patch('/users/:id/reactivate', requireRole(['super_admin', 'safety_officer']), reactivateDriver);
+router.get('/users', requirePermission(PERMISSIONS.USERS_READ), maskAdminPii, getUsers);
+router.patch('/users/:id/verify', requirePermission(PERMISSIONS.DRIVERS_VERIFY), verifyDriver);
+router.patch('/users/:id/suspend', requirePermission(PERMISSIONS.USERS_RESTRICT), suspendDriver);
+router.patch('/users/:id/reactivate', requirePermission(PERMISSIONS.USERS_REACTIVATE), reactivateDriver);
+router.patch('/users/:id/role', requirePermission(PERMISSIONS.ROLES_MANAGE), updateUserRole);
+
+// Vehicle management
+router.get('/vehicles', requirePermission(PERMISSIONS.VEHICLES_READ), maskAdminPii, getAdminVehicles);
+router.patch('/vehicles/:id/verify', requirePermission(PERMISSIONS.VEHICLES_VERIFY), verifyAdminVehicle);
 
 // Ride management
-router.get('/rides', maskAdminPii, getRides);
-router.patch('/rides/:id/moderate', moderateRide);
+router.get('/rides', requirePermission(PERMISSIONS.RIDES_READ), maskAdminPii, getRides);
+router.patch('/rides/:id/moderate', requirePermission(PERMISSIONS.RIDES_MODERATE), moderateRide);
 
-// Bookings (PII masked by default; force-refund protected by RBAC)
-router.get('/bookings', maskAdminPii, getBookings);
-router.post('/bookings/:id/force-refund', requireRole(['super_admin', 'safety_officer']), forceRefundBooking);
+// Bookings & Force-Refund
+router.get('/bookings', requirePermission(PERMISSIONS.BOOKINGS_READ), maskAdminPii, getBookings);
+router.post('/bookings/:id/force-refund', requirePermission(PERMISSIONS.BOOKINGS_REFUND_APPROVE), forceRefundBooking);
 
-// Non-payment & Cash dispute cases (PII masked by default; outcome RBAC protected)
-router.get('/disputes', maskAdminPii, getDisputeCases);
-router.patch('/disputes/:id/resolve', requireRole(['super_admin', 'safety_officer', 'support_lead']), resolveDisputeCase);
+// Disputes
+router.get('/disputes', requirePermission(PERMISSIONS.DISPUTES_READ), maskAdminPii, getDisputeCases);
+router.patch('/disputes/:id/resolve', requirePermission(PERMISSIONS.DISPUTES_RESOLVE), resolveDisputeCase);
 
-// Fraud risk signals & elevated risk scores
-router.get('/fraud/signals', getFraudRiskSignals);
+// Fraud & Appeals
+router.get('/fraud/signals', requirePermission(PERMISSIONS.FRAUD_READ), getFraudRiskSignals);
+router.get('/appeals', requirePermission(PERMISSIONS.APPEALS_REVIEW), maskAdminPii, getUserAppeals);
+router.patch('/appeals/:userId/:appealIndex', requirePermission(PERMISSIONS.APPEALS_REVIEW), reviewUserAppeal);
 
-// User appeals & Reinstatement
-router.get('/appeals', maskAdminPii, getUserAppeals);
-router.patch('/appeals/:userId/:appealIndex', requireRole(['super_admin', 'safety_officer']), reviewUserAppeal);
-
-// Safety reports (PII masked by default)
-router.get('/reports', maskAdminPii, getReports);
-router.patch('/reports/:id/resolve', resolveReport);
+// Safety Reports & Emergency Corridor Broadcast
+router.get('/reports', requirePermission(PERMISSIONS.SAFETY_READ), maskAdminPii, getReports);
+router.patch('/reports/:id/resolve', requirePermission(PERMISSIONS.SAFETY_RESOLVE), resolveReport);
+router.post('/corridor-broadcast', requirePermission(PERMISSIONS.SAFETY_BROADCAST), broadcastCorridorAlert);
 
 // Audit logs & Unmasking PII
-router.get('/audit-logs', getAuditLogs);
-router.post('/audit/unmask-pii', unmaskPii);
+router.get('/audit-logs', requirePermission(PERMISSIONS.AUDIT_READ), getAuditLogs);
+router.post('/audit/unmask-pii', requirePermission(PERMISSIONS.USERS_PII_REVEAL), unmaskPii);
 
-// Revenue / monetization stats
-router.get('/revenue-stats', getRevenueStats);
-
-// Emergency Corridor Broadcast
-router.post('/corridor-broadcast', requireRole(['super_admin', 'safety_officer']), broadcastCorridorAlert);
-
-// Platform configuration
-router.get('/config', getPlatformConfig);
-router.patch('/config', requireRole(['super_admin', 'safety_officer']), updatePlatformConfig);
+// Persistent Platform Configuration & Service Areas
+router.get('/config', requirePermission(PERMISSIONS.SETTINGS_READ), getPlatformConfig);
+router.patch('/config', requirePermission(PERMISSIONS.SETTINGS_UPDATE), updatePlatformConfig);
+router.get('/service-areas', requirePermission(PERMISSIONS.SETTINGS_READ), getServiceAreas);
+router.put('/service-areas', requirePermission(PERMISSIONS.SETTINGS_UPDATE), updateServiceAreas);
 
 // Support ticket queue management
-router.get('/tickets', maskAdminPii, getAdminTickets);
-router.get('/tickets/:id', maskAdminPii, getAdminTicketById);
-router.patch('/tickets/:id', requireRole(['super_admin', 'safety_officer', 'support_lead', 'admin']), updateAdminTicket);
+router.get('/tickets', requirePermission(PERMISSIONS.TICKETS_READ), maskAdminPii, getAdminTickets);
+router.get('/tickets/:id', requirePermission(PERMISSIONS.TICKETS_READ), maskAdminPii, getAdminTicketById);
+router.patch('/tickets/:id', requirePermission(PERMISSIONS.TICKETS_REPLY), updateAdminTicket);
 
 // Payment transaction reconciliation ledger
-router.get('/transactions', maskAdminPii, getAdminTransactions);
+router.get('/transactions', requirePermission(PERMISSIONS.FINANCE_READ), maskAdminPii, getAdminTransactions);
+
+// Operational Announcements
+router.get('/announcements', requirePermission(PERMISSIONS.ANNOUNCEMENTS_PUBLISH), getAnnouncements);
+router.post('/announcements', requirePermission(PERMISSIONS.ANNOUNCEMENTS_PUBLISH), createAnnouncement);
+router.post('/announcements/:id/publish', requirePermission(PERMISSIONS.ANNOUNCEMENTS_PUBLISH), publishAnnouncement);
 
 // Real-time subsystem operational telemetry
-router.get('/system/health-telemetry', getSystemHealthTelemetry);
-router.get('/corridor-telemetry', maskAdminPii, getCorridorTelemetry);
+router.get('/system/health-telemetry', requirePermission(PERMISSIONS.SYSTEM_HEALTH_READ), getSystemHealthTelemetry);
+router.get('/corridor-telemetry', requirePermission(PERMISSIONS.RIDES_READ), maskAdminPii, getCorridorTelemetry);
 
-// RBAC: Staff and administrator role assignments (Super Admin only)
-router.patch('/users/:id/role', requireRole(['super_admin']), updateUserRole);
+// Staff & Roles Governance
+router.get('/staff', requirePermission(PERMISSIONS.STAFF_READ), getStaff);
+router.post('/staff/invite', requirePermission(PERMISSIONS.STAFF_INVITE), inviteStaff);
+router.patch('/staff/:id/suspend', requirePermission(PERMISSIONS.STAFF_SUSPEND), suspendOrReactivateStaff);
+router.post('/staff/:id/revoke-sessions', requirePermission(PERMISSIONS.STAFF_UPDATE), revokeStaffSessions);
+router.get('/roles', requirePermission(PERMISSIONS.ROLES_READ), getRolesAndPermissions);
+router.post('/roles', requirePermission(PERMISSIONS.ROLES_MANAGE), createCustomRole);
+router.patch('/roles/:id', requirePermission(PERMISSIONS.ROLES_MANAGE), updateCustomRole);
 
 module.exports = router;

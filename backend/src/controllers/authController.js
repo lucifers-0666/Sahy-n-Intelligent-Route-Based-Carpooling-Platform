@@ -1,6 +1,8 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcryptjs');
 const User = require('../models/User');
+require('../models/Role');
 const AuditLog = require('../models/AuditLog');
 const otpService = require('../services/otpService');
 const passwordService = require('../services/passwordService');
@@ -8,10 +10,13 @@ const emailService = require('../services/emailService');
 const socketService = require('../services/socketService');
 const { initFirebase } = require('../config/firebase');
 const { getJwtSecret, getJwtExpiresIn } = require('../config/jwt');
+const { resolveEffectivePermissions, isAdminRole } = require('../config/permissions');
 
-const generateAccessToken = (userId, tokenVersion = 0) => {
+const generateAccessToken = (userId, tokenVersion = 0, sessionId = null) => {
   const secret = getJwtSecret();
-  return jwt.sign({ id: userId, tv: tokenVersion }, secret, {
+  const payload = { id: userId, tv: tokenVersion };
+  if (sessionId) payload.sid = sessionId;
+  return jwt.sign(payload, secret, {
     expiresIn: getJwtExpiresIn(),
   });
 };
@@ -166,13 +171,29 @@ const login = async (req, res, next) => {
       query = { phone: formattedPhone };
     }
 
-    const user = await User.findOne(query).select('+password');
+    const user = await User.findOne(query).select('+password').populate('customRole');
     if (!user) {
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
+    const adminAccount = isAdminRole(user.role);
+    if (adminAccount && user.staffSecurity?.lockedUntil && user.staffSecurity.lockedUntil > new Date()) {
+      return res.status(429).json({
+        success: false,
+        message: 'Too many failed login attempts. Account temporarily locked for 15 minutes.',
+      });
+    }
+
     const isMatch = await user.matchPassword(password);
     if (!isMatch) {
+      if (adminAccount) {
+        if (!user.staffSecurity) user.staffSecurity = {};
+        user.staffSecurity.failedLoginAttempts = (user.staffSecurity.failedLoginAttempts || 0) + 1;
+        if (user.staffSecurity.failedLoginAttempts >= 5) {
+          user.staffSecurity.lockedUntil = new Date(Date.now() + 15 * 60 * 1000);
+        }
+        await user.save();
+      }
       return res.status(401).json({ success: false, message: 'Invalid credentials' });
     }
 
@@ -196,17 +217,61 @@ const login = async (req, res, next) => {
       });
     }
 
-    const token = generateAccessToken(user._id, user.tokenVersion || 0);
+    let sessionId = null;
+    if (adminAccount) {
+      sessionId = crypto.randomUUID();
+      if (!user.staffSecurity) user.staffSecurity = {};
+      user.staffSecurity.failedLoginAttempts = 0;
+      user.staffSecurity.lockedUntil = null;
+      user.staffSecurity.lastLoginIp = req.ip || '';
+      if (!Array.isArray(user.staffSecurity.activeSessions)) {
+        user.staffSecurity.activeSessions = [];
+      }
+      user.staffSecurity.activeSessions.push({
+        sessionId,
+        userAgent: (req.headers['user-agent'] || '').slice(0, 200),
+        ip: req.ip || '',
+        createdAt: new Date(),
+        lastActiveAt: new Date(),
+      });
+      if (user.staffSecurity.activeSessions.length > 10) {
+        user.staffSecurity.activeSessions = user.staffSecurity.activeSessions.slice(-10);
+      }
+      user.lastLoginAt = new Date();
+      await user.save();
+
+      await AuditLog.create({
+        action: 'ADMIN_LOGIN',
+        admin: user._id,
+        actorRole: user.role,
+        reason: 'Administrative sign-in',
+        metadata: { sessionId, ip: req.ip || '' },
+      });
+    }
+
+    const token = generateAccessToken(user._id, user.tokenVersion || 0, sessionId);
+    const effectivePermissions = adminAccount ? resolveEffectivePermissions(user) : undefined;
+
+    if (adminAccount) {
+      res.cookie('sahyan_admin_session', token, {
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+    }
 
     return res.status(200).json({
       success: true,
       message: 'Login successful',
       accessToken: token,
       token,
+      effectivePermissions,
       data: {
         token,
         accessToken: token,
         user: user.toJSON(),
+        effectivePermissions,
       },
       user: user.toJSON(),
     });
@@ -558,7 +623,7 @@ const firebaseSync = async (req, res, next) => {
       user.lastLoginAt = new Date();
       await user.save();
 
-      if (user.accountStatus === 'suspended' && user.role !== 'admin') {
+      if (user.accountStatus === 'suspended') {
         return res.status(403).json({
           success: false,
           errorCode: 'ACCOUNT_SUSPENDED',
@@ -576,10 +641,10 @@ const firebaseSync = async (req, res, next) => {
       });
     }
 
-    // 2. Safe account association by verified email
+    // 2. Safe account association by verified email (never auto-link privileged admin accounts)
     if (email && emailVerified) {
       const existingByEmail = await User.findOne({ email: email.toLowerCase().trim() });
-      if (existingByEmail) {
+      if (existingByEmail && !isAdminRole(existingByEmail.role)) {
         existingByEmail.firebaseUid = uid;
         const alreadyLinked = existingByEmail.firebaseProviders.some((p) => p.providerId === provider);
         if (!alreadyLinked) {
@@ -752,6 +817,13 @@ const logout = async (req, res, next) => {
         await User.updateOne({ _id: req.user._id }, updateOps);
       }
 
+      if (req.sessionId && req.user.staffSecurity?.activeSessions) {
+        await User.updateOne(
+          { _id: req.user._id, 'staffSecurity.activeSessions.sessionId': req.sessionId },
+          { $set: { 'staffSecurity.activeSessions.$.revokedAt': new Date() } }
+        );
+      }
+
       socketService.disconnectUserSockets(req.user._id);
 
       await AuditLog.create({
@@ -761,6 +833,8 @@ const logout = async (req, res, next) => {
         reason: allDevices === true ? 'Global logout across all devices' : 'Single-device logout',
       });
     }
+
+    res.clearCookie('sahyan_admin_session');
 
     return res.status(200).json({
       success: true,

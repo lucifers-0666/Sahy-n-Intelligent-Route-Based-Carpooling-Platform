@@ -66,8 +66,45 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ['user', 'admin', 'super_admin', 'safety_officer', 'support_lead'],
+      enum: [
+        'user',
+        'super_admin',
+        'operations_admin',
+        'verification_admin',
+        'safety_officer',
+        'support_admin',
+        'finance_admin',
+        'readonly_auditor',
+        'custom',
+        'admin',
+        'support_lead',
+      ],
       default: 'user',
+    },
+    customRole: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Role',
+      default: null,
+    },
+    staffSecurity: {
+      mfaEnabled: { type: Boolean, default: false },
+      mfaSecret: { type: String, default: '', select: false },
+      failedLoginAttempts: { type: Number, default: 0 },
+      lockedUntil: { type: Date, default: null },
+      lastLoginIp: { type: String, default: '' },
+      invitedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      invitedAt: { type: Date, default: null },
+      mustChangePassword: { type: Boolean, default: false },
+      activeSessions: [
+        {
+          sessionId: { type: String, required: true },
+          userAgent: { type: String, default: '' },
+          ip: { type: String, default: '' },
+          createdAt: { type: Date, default: Date.now },
+          lastActiveAt: { type: Date, default: Date.now },
+          revokedAt: { type: Date, default: null },
+        },
+      ],
     },
     capabilities: {
       canRide: { type: Boolean, default: true },
@@ -132,7 +169,7 @@ const userSchema = new mongoose.Schema(
       },
     ],
     rating: {
-      average: { type: Number, default: 4.9 },
+      average: { type: Number, default: null },
       count: { type: Number, default: 0 },
     },
     bio: {
@@ -219,6 +256,9 @@ userSchema.set('toJSON', {
     delete ret.password;
     delete ret.otpInfo;
     delete ret.resetPasswordInfo;
+    if (ret.staffSecurity) {
+      delete ret.staffSecurity.mfaSecret;
+    }
     delete ret.__v;
     ret.id = ret._id.toString();
     return ret;

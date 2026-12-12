@@ -11,7 +11,9 @@
 const jwt = require('jsonwebtoken');
 const { getJwtSecret } = require('../config/jwt');
 const { verifyFirebaseIdToken } = require('../config/firebase');
+const { PERMISSIONS, hasPermission } = require('../config/permissions');
 const User = require('../models/User');
+require('../models/Role');
 const Ride = require('../models/Ride');
 const Booking = require('../models/Booking');
 const Report = require('../models/Report');
@@ -80,9 +82,9 @@ function initSocketService(io) {
       try {
         firebaseDecoded = await verifyFirebaseIdToken(token);
         if (firebaseDecoded && firebaseDecoded.uid) {
-          user = await User.findOne({ firebaseUid: firebaseDecoded.uid }).select('-password');
+          user = await User.findOne({ firebaseUid: firebaseDecoded.uid }).select('-password').populate('customRole');
           if (!user && firebaseDecoded.email && firebaseDecoded.email_verified) {
-            const matchingUser = await User.findOne({ email: firebaseDecoded.email.toLowerCase().trim() }).select('-password');
+            const matchingUser = await User.findOne({ email: firebaseDecoded.email.toLowerCase().trim() }).select('-password').populate('customRole');
             if (matchingUser) {
               user = matchingUser;
             }
@@ -102,7 +104,7 @@ function initSocketService(io) {
           const secret = getJwtSecret();
           const decoded = jwt.verify(token, secret);
           if (decoded && decoded.id) {
-            user = await User.findById(decoded.id).select('-password');
+            user = await User.findById(decoded.id).select('-password').populate('customRole');
           }
         } catch (jwtErr) {
           // Both verifications failed
@@ -169,7 +171,9 @@ function initSocketService(io) {
           isPassenger = !!booking;
         }
 
-        const isAdmin = socket.user.role === 'admin';
+        const isAdmin =
+          hasPermission(socket.user, PERMISSIONS.RIDES_READ) ||
+          hasPermission(socket.user, PERMISSIONS.SAFETY_READ);
 
         if (!isDriver && !isPassenger && !isAdmin) {
           socket.emit('error', {
@@ -333,22 +337,19 @@ function initSocketService(io) {
       }
     });
 
-    // ── ADMIN CHANNEL ROOM JOIN ─────────────────────────────────────────────
-    const isPlatformAdmin =
-      socket.user &&
-      ['admin', 'super_admin', 'safety_officer', 'support_lead'].includes(socket.user.role);
-    if (isPlatformAdmin) {
+    // ── ADMIN EMERGENCY CHANNEL ROOM JOIN (Requires safety.read permission) ─
+    const canAccessEmergencyChannel = hasPermission(socket.user, PERMISSIONS.SAFETY_READ);
+    if (canAccessEmergencyChannel) {
       socket.join('admin_emergency_channel');
-      console.log(`[Socket.IO] Admin ${socket.user.name} joined admin_emergency_channel`);
+      console.log(`[Socket.IO] Safety/Admin ${socket.user.name} joined admin_emergency_channel`);
     }
 
     socket.on('join_admin_channel', () => {
-      if (
-        socket.user &&
-        ['admin', 'super_admin', 'safety_officer', 'support_lead'].includes(socket.user.role)
-      ) {
+      if (hasPermission(socket.user, PERMISSIONS.SAFETY_READ)) {
         socket.join('admin_emergency_channel');
         socket.emit('admin_channel_joined', { channel: 'admin_emergency_channel' });
+      } else {
+        socket.emit('error', { message: 'Access denied: safety.read permission required for emergency channel.' });
       }
     });
 
@@ -437,11 +438,8 @@ function initSocketService(io) {
     // ── ADMIN LOG POLICE CALL (112) ──────────────────────────────────────────
     socket.on('log_police_call', async ({ incidentId, notes }) => {
       try {
-        if (
-          !socket.user ||
-          !['admin', 'super_admin', 'safety_officer'].includes(socket.user.role)
-        ) {
-          socket.emit('error', { message: 'Unauthorized: Safety officer or admin privilege required.' });
+        if (!hasPermission(socket.user, PERMISSIONS.SAFETY_RESOLVE)) {
+          socket.emit('error', { message: 'Unauthorized: safety.resolve permission required.' });
           return;
         }
 

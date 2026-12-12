@@ -8,57 +8,139 @@ const Notification = require('../models/Notification');
 const AuditLog = require('../models/AuditLog');
 const PaymentTransaction = require('../models/PaymentTransaction');
 const Ticket = require('../models/Ticket');
+const PlatformConfig = require('../models/PlatformConfig');
+const Role = require('../models/Role');
 const socketService = require('../services/socketService');
+const { ADMIN_ROLES } = require('../config/permissions');
 
 /**
- * @desc Get aggregated platform statistics for admin dashboard
+ * @desc Get aggregated platform statistics for admin dashboard (100% real DB records)
  * @route GET /api/v1/admin/stats
- * @access Private (Admin only)
+ * @access Private (analytics.read)
  */
 exports.getAdminStats = async (req, res, next) => {
   try {
+    const days = Math.min(90, Math.max(7, parseInt(req.query.days, 10) || 30));
+    const now = new Date();
+    const periodStart = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+    const prevPeriodStart = new Date(periodStart.getTime() - days * 24 * 60 * 60 * 1000);
+
     const [
       totalUsers,
+      activeUsers,
       verifiedDrivers,
       pendingVerifications,
+      vehiclesCount,
+      approvedVehiclesCount,
       activeJourneys,
       scheduledRides,
       completedRides,
+      cancelledRides,
+      totalBookings,
       completedBookings,
+      cancelledBookings,
       openReports,
+      openTickets,
+      pendingDisputes,
       contributionAggregation,
+      seatAgg,
+      currentPeriodUsers,
+      prevPeriodUsers,
+      rideActivitySeries,
+      recentBookings,
     ] = await Promise.all([
-      User.countDocuments({ role: { $ne: 'admin' } }),
-      User.countDocuments({ isVerified: true, 'capabilities.canDrive': true }),
-      User.countDocuments({ 'driverProfile.onboardingStatus': 'submitted' }),
+      User.countDocuments({ role: 'user' }),
+      User.countDocuments({ role: 'user', accountStatus: 'active' }),
+      User.countDocuments({ role: 'user', isVerified: true, 'capabilities.canDrive': true }),
+      User.countDocuments({ role: 'user', 'driverProfile.onboardingStatus': 'submitted' }),
+      Vehicle.countDocuments(),
+      Vehicle.countDocuments({ status: 'active' }),
       Ride.countDocuments({ status: { $in: ['boarding', 'active', 'in_progress'] } }),
       Ride.countDocuments({ status: 'scheduled' }),
       Ride.countDocuments({ status: 'completed' }),
+      Ride.countDocuments({ status: 'cancelled' }),
+      Booking.countDocuments(),
       Booking.countDocuments({ status: 'completed' }),
+      Booking.countDocuments({ status: 'cancelled' }),
       Report.countDocuments({ status: { $in: ['open', 'investigating'] } }),
+      Ticket.countDocuments({ status: { $in: ['open', 'in_progress'] } }),
+      Booking.countDocuments({ disputeStatus: { $in: ['open', 'under_review'] } }),
       Booking.aggregate([
         { $match: { status: 'completed' } },
         { $group: { _id: null, totalFuelSplit: { $sum: '$totalContribution' } } },
       ]),
+      Ride.aggregate([
+        { $match: { status: { $in: ['scheduled', 'boarding', 'active', 'completed'] } } },
+        { $group: { _id: null, totalSeats: { $sum: '$totalSeats' }, bookedSeats: { $sum: '$bookedSeats' } } },
+      ]),
+      User.countDocuments({ role: 'user', createdAt: { $gte: periodStart } }),
+      User.countDocuments({ role: 'user', createdAt: { $gte: prevPeriodStart, $lt: periodStart } }),
+      Ride.aggregate([
+        { $match: { createdAt: { $gte: periodStart } } },
+        {
+          $group: {
+            _id: { $dateToString: { format: '%Y-%m-%d', date: '$createdAt' } },
+            rides: { $sum: 1 },
+            completed: { $sum: { $cond: [{ $eq: ['$status', 'completed'] }, 1, 0] } },
+          },
+        },
+        { $sort: { _id: 1 } },
+      ]),
+      Booking.find({})
+        .sort({ createdAt: -1 })
+        .limit(8)
+        .populate('passenger', 'name')
+        .populate('ride', 'origin.address destination.address'),
     ]);
 
     const totalFuelSplit = contributionAggregation.length > 0 ? contributionAggregation[0].totalFuelSplit : 0;
-    // Calculation: average pooled ride saves ~4.2 kg CO2 per completed passenger booking
-    const totalCo2SavedKg = Math.round(completedBookings * 4.2 * 10) / 10;
+    const totalSeats = seatAgg[0]?.totalSeats || 0;
+    const bookedSeats = seatAgg[0]?.bookedSeats || 0;
+    const seatUtilization = totalSeats > 0 ? Math.round((bookedSeats / totalSeats) * 100) : null;
+    const actualUserGrowth =
+      prevPeriodUsers > 0
+        ? Math.round(((currentPeriodUsers - prevPeriodUsers) / prevPeriodUsers) * 1000) / 10
+        : null;
 
     return res.status(200).json({
       success: true,
       data: {
         totalUsers,
+        activeUsers,
         verifiedDrivers,
         pendingVerifications,
+        vehiclesCount,
+        approvedVehiclesCount,
         activeJourneys,
         scheduledRides,
         completedRides,
+        cancelledRides,
+        totalBookings,
         completedBookings,
+        cancelledBookings,
         openReports,
+        activeSafetyIncidents: openReports,
+        openTickets,
+        pendingDisputes,
         totalFuelSplit,
-        totalCo2SavedKg,
+        totalCo2SavedKg: Math.round(completedBookings * 4.2 * 10) / 10,
+        seatUtilization,
+        actualUserGrowth,
+        rideActivitySeries: rideActivitySeries.map((r) => ({
+          date: r._id,
+          rides: r.rides,
+          completed: r.completed,
+        })),
+        recentBookings: recentBookings.map((b) => ({
+          _id: b._id,
+          passengerName: b.passenger?.name || 'Passenger',
+          route: b.ride
+            ? `${b.ride.origin?.address || 'Origin'} -> ${b.ride.destination?.address || 'Destination'}`
+            : 'N/A',
+          status: b.status,
+          amount: b.totalContribution || 0,
+          createdAt: b.createdAt,
+        })),
         systemHealth: {
           database: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected',
           uptimeSeconds: Math.floor(process.uptime()),
@@ -79,7 +161,7 @@ exports.getAdminStats = async (req, res, next) => {
 exports.getUsers = async (req, res, next) => {
   try {
     const { page = 1, limit = 20, status = 'all', search } = req.query;
-    const filter = { role: { $ne: 'admin' } };
+    const filter = { role: 'user' };
 
     if (status === 'pending') {
       filter['driverProfile.onboardingStatus'] = 'submitted';
@@ -803,7 +885,22 @@ exports.unmaskPii = async (req, res, next) => {
       });
     }
 
-    let user = await User.findById(resourceId).select('+password');
+    const ALLOWED_UNMASK_FIELDS = new Set([
+      'phone',
+      'email',
+      'licenseNumber',
+      'emergencyContacts',
+      'passengerPhone',
+      'driverPhone',
+    ]);
+    if (!ALLOWED_UNMASK_FIELDS.has(fieldName)) {
+      return res.status(400).json({
+        success: false,
+        message: `Field "${fieldName}" is not permitted for PII unmasking.`,
+      });
+    }
+
+    let user = await User.findById(resourceId);
     let rawValue = null;
 
     if (!user) {
@@ -835,8 +932,6 @@ exports.unmaskPii = async (req, res, next) => {
         rawValue = user.driverProfile ? user.driverProfile.licenseNumber : '';
       } else if (fieldName === 'emergencyContacts') {
         rawValue = user.emergencyContacts;
-      } else {
-        rawValue = user[fieldName] || null;
       }
     }
 
@@ -961,19 +1056,25 @@ exports.forceRefundBooking = async (req, res, next) => {
  */
 exports.getPlatformConfig = async (req, res, next) => {
   try {
+    const config = await PlatformConfig.getGlobal();
     return res.status(200).json({
       success: true,
       data: {
-        maxSeatsPerRide: parseInt(process.env.MAX_SEATS_PER_RIDE || '6'),
-        maxContributionPerSeat: parseInt(process.env.MAX_CONTRIBUTION_PER_SEAT || '500'),
-        verificationRequired: process.env.DRIVER_VERIFICATION_REQUIRED !== 'false',
-        safetyReportAutoEscalateHours: parseInt(process.env.SAFETY_ESCALATE_HOURS || '24'),
-        maxRideDistanceKm: parseInt(process.env.MAX_RIDE_DISTANCE_KM || '500'),
-        defaultCarpoolCity: process.env.DEFAULT_CITY || 'Ahmedabad',
-        maintenanceMode: process.env.MAINTENANCE_MODE === 'true',
-        socketTelematicsEnabled: process.env.SOCKET_TELEMATICS !== 'false',
-        pushNotificationsEnabled: process.env.PUSH_NOTIFICATIONS !== 'false',
-        co2SavedKgPerBooking: parseFloat(process.env.CO2_PER_BOOKING || '4.2'),
+        version: config.version,
+        maxSeatsPerRide: config.maxSeatsPerRide,
+        maxContributionPerSeat: config.maxContributionPerSeat,
+        verificationRequired: config.requireDriverVerification,
+        requireVehicleVerification: config.requireVehicleVerification,
+        safetyReportAutoEscalateHours: config.autoEscalateSafetyHours,
+        maxRideDistanceKm: config.maxRideDistanceKm,
+        defaultCarpoolCity: config.defaultCity,
+        maintenanceMode: config.maintenanceMode,
+        maintenanceMessage: config.maintenanceMessage,
+        socketTelematicsEnabled: config.featureFlags?.liveTelemetryEnabled ?? true,
+        pushNotificationsEnabled: config.notificationsEnabled,
+        featureFlags: config.featureFlags,
+        serviceAreas: config.serviceAreas,
+        history: (config.history || []).slice(-10).reverse(),
       },
     });
   } catch (error) {
@@ -981,43 +1082,111 @@ exports.getPlatformConfig = async (req, res, next) => {
   }
 };
 
-/**
- * @desc Update platform configuration (Protected: super_admin, safety_officer)
- * @route PATCH /api/v1/admin/config
- * @access Private (super_admin, safety_officer only)
- */
 exports.updatePlatformConfig = async (req, res, next) => {
   try {
-    const updates = req.body;
+    const updates = req.body || {};
+    const config = await PlatformConfig.getGlobal();
+
+    const prev = {
+      maxSeatsPerRide: config.maxSeatsPerRide,
+      maxContributionPerSeat: config.maxContributionPerSeat,
+      verificationRequired: config.requireDriverVerification,
+      requireVehicleVerification: config.requireVehicleVerification,
+      maintenanceMode: config.maintenanceMode,
+      maxRideDistanceKm: config.maxRideDistanceKm,
+      safetyReportAutoEscalateHours: config.autoEscalateSafetyHours,
+    };
 
     if (updates.maxSeatsPerRide !== undefined) {
-      process.env.MAX_SEATS_PER_RIDE = String(updates.maxSeatsPerRide);
+      const val = Number(updates.maxSeatsPerRide);
+      if (!Number.isFinite(val) || val < 1 || val > 8) {
+        return res.status(400).json({ success: false, message: 'maxSeatsPerRide must be between 1 and 8.' });
+      }
+      config.maxSeatsPerRide = val;
     }
     if (updates.maxContributionPerSeat !== undefined) {
-      process.env.MAX_CONTRIBUTION_PER_SEAT = String(updates.maxContributionPerSeat);
+      const val = Number(updates.maxContributionPerSeat);
+      if (!Number.isFinite(val) || val < 50 || val > 10000) {
+        return res.status(400).json({ success: false, message: 'maxContributionPerSeat must be between 50 and 10000.' });
+      }
+      config.maxContributionPerSeat = val;
+    }
+    if (updates.maxRideDistanceKm !== undefined) {
+      const val = Number(updates.maxRideDistanceKm);
+      if (!Number.isFinite(val) || val < 10 || val > 3000) {
+        return res.status(400).json({ success: false, message: 'maxRideDistanceKm must be between 10 and 3000.' });
+      }
+      config.maxRideDistanceKm = val;
+    }
+    if (updates.safetyReportAutoEscalateHours !== undefined) {
+      const val = Number(updates.safetyReportAutoEscalateHours);
+      if (!Number.isFinite(val) || val < 1 || val > 168) {
+        return res.status(400).json({ success: false, message: 'safetyReportAutoEscalateHours must be between 1 and 168.' });
+      }
+      config.autoEscalateSafetyHours = val;
     }
     if (updates.verificationRequired !== undefined) {
-      process.env.DRIVER_VERIFICATION_REQUIRED = String(updates.verificationRequired);
+      config.requireDriverVerification = Boolean(updates.verificationRequired);
+    }
+    if (updates.requireVehicleVerification !== undefined) {
+      config.requireVehicleVerification = Boolean(updates.requireVehicleVerification);
     }
     if (updates.maintenanceMode !== undefined) {
-      process.env.MAINTENANCE_MODE = String(updates.maintenanceMode);
+      config.maintenanceMode = Boolean(updates.maintenanceMode);
     }
+    if (updates.maintenanceMessage !== undefined) {
+      config.maintenanceMessage = String(updates.maintenanceMessage).slice(0, 300);
+    }
+    if (updates.pushNotificationsEnabled !== undefined) {
+      config.notificationsEnabled = Boolean(updates.pushNotificationsEnabled);
+    }
+
+    const updatedValues = {
+      maxSeatsPerRide: config.maxSeatsPerRide,
+      maxContributionPerSeat: config.maxContributionPerSeat,
+      verificationRequired: config.requireDriverVerification,
+      requireVehicleVerification: config.requireVehicleVerification,
+      maintenanceMode: config.maintenanceMode,
+      maxRideDistanceKm: config.maxRideDistanceKm,
+      safetyReportAutoEscalateHours: config.autoEscalateSafetyHours,
+    };
+
+    const reason = (updates.reason || 'Admin console configuration update').trim();
+    config.version += 1;
+    config.history.push({
+      version: config.version,
+      changedBy: req.user._id,
+      reason,
+      previousValues: prev,
+      updatedValues,
+    });
+    await config.save();
 
     await AuditLog.create({
       action: 'CONFIG_UPDATED',
       admin: req.user._id,
-      reason: updates.reason || 'Admin console configuration update',
-      metadata: updates,
+      actorRole: req.user.role,
+      reason,
+      previousState: prev,
+      newState: updatedValues,
+      metadata: { version: config.version },
     });
 
     return res.status(200).json({
       success: true,
-      message: 'Platform configuration updated successfully.',
+      message: 'Platform configuration updated and persisted.',
       data: {
-        maxSeatsPerRide: parseInt(process.env.MAX_SEATS_PER_RIDE || '6'),
-        maxContributionPerSeat: parseInt(process.env.MAX_CONTRIBUTION_PER_SEAT || '500'),
-        verificationRequired: process.env.DRIVER_VERIFICATION_REQUIRED !== 'false',
-        maintenanceMode: process.env.MAINTENANCE_MODE === 'true',
+        version: config.version,
+        maxSeatsPerRide: config.maxSeatsPerRide,
+        maxContributionPerSeat: config.maxContributionPerSeat,
+        verificationRequired: config.requireDriverVerification,
+        requireVehicleVerification: config.requireVehicleVerification,
+        safetyReportAutoEscalateHours: config.autoEscalateSafetyHours,
+        maxRideDistanceKm: config.maxRideDistanceKm,
+        defaultCarpoolCity: config.defaultCity,
+        maintenanceMode: config.maintenanceMode,
+        maintenanceMessage: config.maintenanceMessage,
+        pushNotificationsEnabled: config.notificationsEnabled,
       },
     });
   } catch (error) {
@@ -1726,7 +1895,7 @@ exports.updateUserRole = async (req, res, next) => {
       });
     }
 
-    const validRoles = ['user', 'admin', 'super_admin', 'safety_officer', 'support_lead'];
+    const validRoles = ['user', ...ADMIN_ROLES];
     if (!validRoles.includes(role)) {
       return res.status(400).json({
         success: false,
@@ -1746,6 +1915,20 @@ exports.updateUserRole = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
 
+    let customRoleDoc = null;
+    if (role === 'custom') {
+      if (!req.body.customRoleId) {
+        return res.status(400).json({
+          success: false,
+          message: 'customRoleId is required when assigning a custom role.',
+        });
+      }
+      customRoleDoc = await Role.findById(req.body.customRoleId);
+      if (!customRoleDoc) {
+        return res.status(404).json({ success: false, message: 'Custom role not found.' });
+      }
+    }
+
     // Safeguard: Prevent demoting the last active super_admin
     if (targetUser.role === 'super_admin' && role !== 'super_admin') {
       const superAdminCount = await User.countDocuments({ role: 'super_admin', accountStatus: { $ne: 'suspended' } });
@@ -1759,6 +1942,8 @@ exports.updateUserRole = async (req, res, next) => {
 
     const previousRole = targetUser.role;
     targetUser.role = role;
+    targetUser.customRole = customRoleDoc ? customRoleDoc._id : null;
+    targetUser.tokenVersion = (targetUser.tokenVersion || 0) + 1;
     await targetUser.save();
 
     await AuditLog.create({
