@@ -20,8 +20,8 @@ enum SahyanLogoTheme {
 /// Official Master Logo Widget for Sahyān.
 ///
 /// Implements the unified route convergence identity:
-/// Two smooth curved route lines that merge into one single path ending in a destination node.
-/// Completely geometric, resolution-independent, zero tiny details, perfectly legible at 24px.
+/// Two parallel geometric forms representing a shared journey.
+/// Resolution-independent artwork; small-size legibility requires device validation.
 class SahyanLogo extends StatelessWidget {
   final SahyanLogoVariant variant;
   final SahyanLogoTheme theme;
@@ -383,12 +383,7 @@ class SahyanRouteMatchBadge extends StatelessWidget {
   }
 }
 
-/// Resolution-independent painter for the master route convergence logo.
-/// Draws:
-/// - Top curved route originating from top-left origin node
-/// - Bottom curved route originating from bottom-left origin node
-/// - Central junction hub connecting all routes
-/// - Forward exit highway terminating in directional arrow
+/// Paints the canonical parallel geometric mark.
 class _SahyanRouteConvergencePainter extends CustomPainter {
   final Color color;
   final double progress;
@@ -402,167 +397,20 @@ class _SahyanRouteConvergencePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = size.width / 100.0;
-    final strokeWidth = 8.5 * scale;
-
-    final strokePaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final fillPaint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    // Draw Pulse Ring if active
-    if (pulseProgress > 0.0 && pulseProgress < 1.0) {
-      final pulsePaint = Paint()
-        ..color = color.withValues(alpha: (1.0 - pulseProgress) * 0.45)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0 * scale;
-      final pulseRadius = (7.5 + pulseProgress * 16.0) * scale;
-      canvas.drawCircle(Offset(50 * scale, 50 * scale), pulseRadius, pulsePaint);
-    }
-
-    if (progress <= 0.0) return;
-
-    // 1. Top-Left Route Inlet (Cubic curve to central hub (50, 50))
-    final topPath = Path()
-      ..moveTo(15 * scale, 22 * scale)
-      ..cubicTo(
-        32 * scale,
-        22 * scale,
-        40 * scale,
-        38 * scale,
-        50 * scale,
-        50 * scale,
-      );
-
-    // 2. Bottom-Left Route Inlet (Cubic curve to central hub (50, 50))
-    final bottomPath = Path()
-      ..moveTo(15 * scale, 78 * scale)
-      ..cubicTo(
-        32 * scale,
-        78 * scale,
-        40 * scale,
-        62 * scale,
-        50 * scale,
-        50 * scale,
-      );
-
-    // 3. Right Shared Highway (Hub (50, 50) to Exit (84, 50))
-    final rightPath = Path()
-      ..moveTo(50 * scale, 50 * scale)
-      ..lineTo(84 * scale, 50 * scale);
-
-    if (progress >= 1.0) {
-      // Draw both origin points (two travelers starting journeys)
-      canvas.drawCircle(Offset(15 * scale, 22 * scale), 5.5 * scale, fillPaint);
-      canvas.drawCircle(Offset(15 * scale, 78 * scale), 5.5 * scale, fillPaint);
-
-      // Draw converging paths
-      canvas.drawPath(topPath, strokePaint);
-      canvas.drawPath(bottomPath, strokePaint);
-      canvas.drawPath(rightPath, strokePaint);
-
-      // Central Hub Ring
-      canvas.drawCircle(
-        Offset(50 * scale, 50 * scale),
-        7.5 * scale,
-        Paint()
-          ..color = color
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.8 * scale,
-      );
-      canvas.drawCircle(Offset(50 * scale, 50 * scale), 4.0 * scale, fillPaint);
-
-      // Destination Terminal Arrow / Node
-      final arrowPath = Path()
-        ..moveTo(82 * scale, 43 * scale)
-        ..lineTo(92 * scale, 50 * scale)
-        ..lineTo(82 * scale, 57 * scale)
-        ..close();
-      canvas.drawPath(arrowPath, fillPaint);
-    } else {
-      // 1. Origin dots appear first with scale transition (0.0 to 0.25)
-      final originScale = (progress / 0.25).clamp(0.0, 1.0);
-      if (originScale > 0.0) {
-        canvas.drawCircle(
-          Offset(15 * scale, 22 * scale),
-          5.5 * scale * originScale,
-          fillPaint,
-        );
-        canvas.drawCircle(
-          Offset(15 * scale, 78 * scale),
-          5.5 * scale * originScale,
-          fillPaint,
-        );
-      }
-
-      // 2. Partial animated stroke draw (0.15 to 0.70)
-      final inDrawProgress = ((progress - 0.15) / 0.55).clamp(0.0, 1.0);
-      final topMetrics = topPath.computeMetrics().toList();
-      final bottomMetrics = bottomPath.computeMetrics().toList();
-
-      if (topMetrics.isNotEmpty && inDrawProgress > 0.0) {
-        final extractTop = topMetrics.first.extractPath(
-          0,
-          topMetrics.first.length * inDrawProgress,
-        );
-        canvas.drawPath(extractTop, strokePaint);
-      }
-      if (bottomMetrics.isNotEmpty && inDrawProgress > 0.0) {
-        final extractBottom = bottomMetrics.first.extractPath(
-          0,
-          bottomMetrics.first.length * inDrawProgress,
-        );
-        canvas.drawPath(extractBottom, strokePaint);
-      }
-
-      // 3. Central Hub appears (0.50 to 0.75)
-      if (progress > 0.50) {
-        final hubProgress = ((progress - 0.50) / 0.25).clamp(0.0, 1.0);
-        canvas.drawCircle(
-          Offset(50 * scale, 50 * scale),
-          7.5 * scale * hubProgress,
-          Paint()
-            ..color = color
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.8 * scale,
-        );
-        canvas.drawCircle(
-          Offset(50 * scale, 50 * scale),
-          4.0 * scale * hubProgress,
-          fillPaint,
-        );
-      }
-
-      // 4. Right highway extends (0.65 to 1.0)
-      if (progress > 0.65) {
-        final outDrawProgress = ((progress - 0.65) / 0.35).clamp(0.0, 1.0);
-        final rightMetrics = rightPath.computeMetrics().toList();
-        if (rightMetrics.isNotEmpty && outDrawProgress > 0.0) {
-          final extractRight = rightMetrics.first.extractPath(
-            0,
-            rightMetrics.first.length * outDrawProgress,
-          );
-          canvas.drawPath(extractRight, strokePaint);
-        }
-      }
-
-      // 5. Destination arrow appears at end
-      if (progress > 0.85) {
-        final arrowProgress = ((progress - 0.85) / 0.15).clamp(0.0, 1.0);
-        final arrowPath = Path()
-          ..moveTo(82 * scale, (50 - (7 * arrowProgress)) * scale)
-          ..lineTo((82 + (10 * arrowProgress)) * scale, 50 * scale)
-          ..lineTo(82 * scale, (50 + (7 * arrowProgress)) * scale)
-          ..close();
-        canvas.drawPath(arrowPath, fillPaint);
-      }
-    }
+    final scale = size.shortestSide / 256.0;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.scale(scale);
+    canvas.rotate((1.0 - progress) * 3.141592653589793);
+    canvas.translate(-128, -128);
+    final paint = Paint()..color = color;
+    final first = Path()..moveTo(32, 144)..lineTo(112, 64)
+      ..lineTo(184, 64)..lineTo(104, 144)..close();
+    final second = Path()..moveTo(72, 192)..lineTo(152, 112)
+      ..lineTo(224, 112)..lineTo(144, 192)..close();
+    canvas.drawPath(first, paint);
+    canvas.drawPath(second, paint);
+    canvas.restore();
   }
 
   @override
