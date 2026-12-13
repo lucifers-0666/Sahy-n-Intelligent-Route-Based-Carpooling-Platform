@@ -149,9 +149,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Brand */}
       <div className="h-14 px-4 flex items-center justify-between border-b border-[#DDE1E5] shrink-0">
         <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-md bg-[#124D40] text-white font-semibold text-sm flex items-center justify-center">
-            S
-          </div>
+          <img
+            src="/favicon.svg"
+            alt="Sahyān logo"
+            className="w-7 h-7 rounded-md shrink-0"
+          />
           <div>
             <div className="text-sm font-semibold text-[#18232B] leading-tight">Sahyān</div>
             <div className="text-[11px] text-[#667085] uppercase tracking-wider leading-tight">

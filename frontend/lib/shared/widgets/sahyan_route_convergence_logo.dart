@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../app/theme/app_colors.dart';
-import 'sahyan_brand_mark.dart';
 import 'sahyan_logo.dart';
 
 /// Animated master brand reveal for the Sahyān splash screen.
@@ -48,7 +47,6 @@ class _SahyanAnimatedRouteLogoState extends State<SahyanAnimatedRouteLogo>
   late final AnimationController _masterController;
   late final Animation<double> _originAnimation;
   late final Animation<double> _drawAnimation;
-  late final Animation<double> _vehicleAnimation;
   late final Animation<double> _hubPulseAnimation;
   late final Animation<double> _wordmarkAnimation;
   late final Animation<double> _taglineAnimation;
@@ -71,19 +69,13 @@ class _SahyanAnimatedRouteLogoState extends State<SahyanAnimatedRouteLogo>
       curve: const Interval(0.00, 0.10, curve: Curves.easeOutCubic),
     );
 
-    // 2. Road drawing (150 to 1650 ms = 1500 ms)
+    // 2. Logo mark reveal (150 to 1650 ms = 1500 ms)
     _drawAnimation = CurvedAnimation(
       parent: _masterController,
       curve: const Interval(0.05, 0.55, curve: Curves.easeInOutCubic),
     );
 
-    // 3. Vehicles moving along tangent paths (150 to 1650 ms = 1500 ms)
-    _vehicleAnimation = CurvedAnimation(
-      parent: _masterController,
-      curve: const Interval(0.05, 0.55, curve: Curves.easeInOutCubic),
-    );
-
-    // 4. Central Hub pulse ring when vehicles meet (1450 to 1800 ms = 350 ms)
+    // 3. Central Hub pulse ring (1450 to 1800 ms = 350 ms)
     _hubPulseAnimation = CurvedAnimation(
       parent: _masterController,
       curve: const Interval(0.483, 0.600, curve: Curves.easeOutQuad),
@@ -153,23 +145,30 @@ class _SahyanAnimatedRouteLogoState extends State<SahyanAnimatedRouteLogo>
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // ── Converging Route Brand Mark ──────────────────────────────────────
+        // ── Brand Symbol (Preserves 3.0s splash animation with Brand Identity v2 mark) ──
         Hero(
           tag: 'sahyan_brand_mark',
           child: AnimatedBuilder(
             animation: _masterController,
             builder: (context, _) {
+              final pulseBoost =
+                  (1.0 - (_hubPulseAnimation.value - 0.5).abs() * 2.0) *
+                  _hubPulseAnimation.value;
               return SizedBox(
                 width: markWidth,
                 height: markHeight,
-                child: CustomPaint(
-                  painter: SahyanBrandMarkPainter(
-                    originProgress: _originAnimation.value,
-                    drawProgress: _drawAnimation.value,
-                    vehicleProgress: _vehicleAnimation.value,
-                    hubPulseProgress: _hubPulseAnimation.value,
-                    showVehicles: true,
-                    isDark: widget.isDark,
+                child: Center(
+                  child: Opacity(
+                    opacity: _originAnimation.value.clamp(0.0, 1.0),
+                    child: Transform.scale(
+                      scale: 0.78 + (0.22 * _originAnimation.value) + (0.04 * pulseBoost),
+                      child: SahyanLogo.mark(
+                        size: markHeight,
+                        color: widget.isDark ? AppColors.softMint : AppColors.brand,
+                        progress: _drawAnimation.value,
+                        pulseProgress: _hubPulseAnimation.value,
+                      ),
+                    ),
                   ),
                 ),
               );

@@ -64,9 +64,11 @@ export const LoginScreen: React.FC = () => {
       <div className="w-full max-w-md bg-white border border-[#DDE1E5] rounded-lg p-7 space-y-6">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2.5 mb-3">
-            <div className="w-8 h-8 rounded-md bg-[#124D40] text-white font-semibold text-sm flex items-center justify-center">
-              S
-            </div>
+            <img
+              src="/favicon.svg"
+              alt="Sahyān logo"
+              className="w-8 h-8 rounded-md shrink-0"
+            />
             <span className="text-sm font-semibold text-[#18232B]">Sahyān Administration</span>
           </div>
           <h1 className="text-xl font-semibold text-[#18232B] tracking-tight">
