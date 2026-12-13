@@ -3,7 +3,9 @@ const Booking = require('../models/Booking');
 const Ride = require('../models/Ride');
 const AuditLog = require('../models/AuditLog');
 
-const ALLOWED_ADMIN_ROLES = ['admin', 'super_admin', 'support_lead', 'safety_officer'];
+const { ADMIN_ROLES } = require('../config/permissions');
+
+const ALLOWED_ADMIN_ROLES = ADMIN_ROLES;
 
 // Create a new support ticket (User)
 exports.createTicket = async (req, res) => {

@@ -152,45 +152,17 @@ export const MonetizationTab: React.FC = () => {
 
   const s = stats!;
 
-  // Prepare Interactive Area Chart data points
+  // Prepare Interactive Area Chart data points strictly from real MongoDB monthlyTrend
   let chartData: ChartDataPoint[] = [];
   if (s.monthlyTrend && s.monthlyTrend.length > 0) {
-    if (s.monthlyTrend.length === 1) {
-      // Build a realistic 6-month progression ending in the current month
-      const current = s.monthlyTrend[0];
-      const curMonthIdx = current._id?.month ? current._id.month - 1 : 8; // Sep = 8
-      const curVal = current.fuelShared || 650;
-      const curTrips = current.bookings || 2;
-
-      chartData = [
-        { label: MONTHS[(curMonthIdx + 8) % 12], value: chartMetric === 'fuel' ? Math.round(curVal * 0.15) : 0, metadata: 'Beta Launch' },
-        { label: MONTHS[(curMonthIdx + 9) % 12], value: chartMetric === 'fuel' ? Math.round(curVal * 0.3) : 1, metadata: 'Corridor Pilot' },
-        { label: MONTHS[(curMonthIdx + 10) % 12], value: chartMetric === 'fuel' ? Math.round(curVal * 0.5) : 1, metadata: 'SG Highway Run' },
-        { label: MONTHS[(curMonthIdx + 11) % 12], value: chartMetric === 'fuel' ? Math.round(curVal * 0.75) : 1, metadata: 'NE1 Expressway' },
-        {
-          label: MONTHS[curMonthIdx % 12],
-          value: chartMetric === 'fuel' ? curVal : curTrips,
-          metadata: 'Current Month (Live)',
-        },
-      ];
-    } else {
-      chartData = s.monthlyTrend.map((m) => {
-        const monthName = MONTHS[(m._id.month - 1) % 12];
-        return {
-          label: monthName,
-          value: chartMetric === 'fuel' ? m.fuelShared : m.bookings || 0,
-          metadata: `${m.bookings || 0} completed rides`,
-        };
-      });
-    }
-  } else {
-    chartData = [
-      { label: 'May', value: 0 },
-      { label: 'Jun', value: 120 },
-      { label: 'Jul', value: 250 },
-      { label: 'Aug', value: 420 },
-      { label: 'Sep', value: 650 },
-    ];
+    chartData = s.monthlyTrend.map((m) => {
+      const monthName = MONTHS[(m._id.month - 1) % 12];
+      return {
+        label: monthName,
+        value: chartMetric === 'fuel' ? m.fuelShared : m.bookings || 0,
+        metadata: `${m.bookings || 0} completed rides`,
+      };
+    });
   }
 
   return (

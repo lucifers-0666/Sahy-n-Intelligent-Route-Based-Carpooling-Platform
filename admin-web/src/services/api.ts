@@ -162,14 +162,6 @@ export const adminApi = {
     });
   },
 
-  async toggleMyMfa(enabled: boolean) {
-    return requestWithTimeout<{ mfaEnabled: boolean }>(`${BASE_URL}/admin/me/mfa`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ enabled }),
-    });
-  },
-
   async getMySessions() {
     return requestWithTimeout<{ sessions: any[] }>(`${BASE_URL}/admin/me/sessions`);
   },

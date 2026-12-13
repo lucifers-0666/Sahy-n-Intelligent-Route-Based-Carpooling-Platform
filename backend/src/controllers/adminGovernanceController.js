@@ -7,6 +7,7 @@ const Vehicle = require('../models/Vehicle');
 const Ride = require('../models/Ride');
 const Booking = require('../models/Booking');
 const Ticket = require('../models/Ticket');
+const Review = require('../models/Review');
 const Announcement = require('../models/Announcement');
 const Notification = require('../models/Notification');
 const AuditLog = require('../models/AuditLog');
@@ -135,29 +136,78 @@ exports.changeMyAdminPassword = async (req, res, next) => {
 };
 
 /**
- * POST /api/v1/admin/me/mfa
+ * GET /api/v1/admin/reviews
  */
-exports.toggleMyMfa = async (req, res, next) => {
+exports.getAdminReviews = async (req, res, next) => {
   try {
-    const { enabled } = req.body;
-    const user = await User.findById(req.user._id);
-    if (!user.staffSecurity) user.staffSecurity = {};
-    user.staffSecurity.mfaEnabled = Boolean(enabled);
-    await user.save();
-
-    await AuditLog.create({
-      action: enabled ? 'MFA_ENABLED' : 'MFA_DISABLED',
-      admin: user._id,
-      actorRole: user.role,
-      targetUser: user._id,
-      reason: `MFA ${enabled ? 'enabled' : 'disabled'} by administrator`,
-    });
-
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 20));
+    const [reviews, total] = await Promise.all([
+      Review.find({})
+        .populate('reviewer', 'name email')
+        .populate('reviewee', 'name email rating')
+        .populate('ride', 'origin.name destination.name')
+        .sort({ createdAt: -1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Review.countDocuments({}),
+    ]);
     return res.status(200).json({
       success: true,
-      message: `MFA ${enabled ? 'enabled' : 'disabled'}.`,
-      data: { mfaEnabled: user.staffSecurity.mfaEnabled },
+      data: {
+        reviews,
+        pagination: { total, page, limit, pages: Math.ceil(total / limit) || 1 },
+      },
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * PATCH /api/v1/admin/reviews/:id/moderate
+ * Hides/removes a review and recalculates affected user's genuine rating.
+ */
+exports.moderateReview = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { action, reason } = req.body;
+    if (!['hide', 'restore'].includes(action)) {
+      return res.status(400).json({ success: false, message: 'Action must be "hide" or "restore".' });
+    }
+    if (!reason || !String(reason).trim()) {
+      return res.status(400).json({ success: false, message: 'A moderation reason is required.' });
+    }
+
+    const review = await Review.findById(id);
+    if (!review) {
+      return res.status(404).json({ success: false, message: 'Review not found.' });
+    }
+
+    review.isHidden = action === 'hide';
+    await review.save();
+
+    const visibleReviews = await Review.find({ reviewee: review.reviewee, isHidden: { $ne: true } }).select('rating');
+    if (visibleReviews.length === 0) {
+      await User.updateOne({ _id: review.reviewee }, { $set: { 'rating.average': null, 'rating.count': 0 } });
+    } else {
+      const avg = visibleReviews.reduce((s, r) => s + r.rating, 0) / visibleReviews.length;
+      await User.updateOne(
+        { _id: review.reviewee },
+        { $set: { 'rating.average': Math.round(avg * 10) / 10, 'rating.count': visibleReviews.length } }
+      );
+    }
+
+    await AuditLog.create({
+      action: 'RIDE_MODERATED',
+      admin: req.user._id,
+      actorRole: req.user.role,
+      targetUser: review.reviewee,
+      reason: `Review ${action}: ${reason.trim()}`,
+      metadata: { reviewId: review._id },
+    });
+
+    return res.status(200).json({ success: true, data: { review } });
   } catch (err) {
     next(err);
   }

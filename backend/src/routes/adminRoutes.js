@@ -38,7 +38,6 @@ const {
   getMyAdminProfile,
   updateMyAdminProfile,
   changeMyAdminPassword,
-  toggleMyMfa,
   getMySessions,
   revokeMySession,
   getMyActivity,
@@ -52,6 +51,8 @@ const {
   updateCustomRole,
   getAdminVehicles,
   verifyAdminVehicle,
+  getAdminReviews,
+  moderateReview,
   getAnnouncements,
   createAnnouncement,
   publishAnnouncement,
@@ -70,7 +71,6 @@ router.use(authenticate, adminAuth);
 router.get('/me', getMyAdminProfile);
 router.patch('/me/profile', updateMyAdminProfile);
 router.post('/me/change-password', changeMyAdminPassword);
-router.post('/me/mfa', toggleMyMfa);
 router.get('/me/sessions', getMySessions);
 router.delete('/me/sessions/:sessionId', revokeMySession);
 router.get('/me/activity', getMyActivity);
@@ -92,6 +92,10 @@ router.patch('/users/:id/role', requirePermission(PERMISSIONS.ROLES_MANAGE), upd
 // Vehicle management
 router.get('/vehicles', requirePermission(PERMISSIONS.VEHICLES_READ), maskAdminPii, getAdminVehicles);
 router.patch('/vehicles/:id/verify', requirePermission(PERMISSIONS.VEHICLES_VERIFY), verifyAdminVehicle);
+
+// Review moderation
+router.get('/reviews', requirePermission(PERMISSIONS.RIDES_READ), maskAdminPii, getAdminReviews);
+router.patch('/reviews/:id/moderate', requirePermission(PERMISSIONS.RIDES_MODERATE), moderateReview);
 
 // Ride management
 router.get('/rides', requirePermission(PERMISSIONS.RIDES_READ), maskAdminPii, getRides);

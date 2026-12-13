@@ -44,6 +44,11 @@ const reviewSchema = new mongoose.Schema(
       maxlength: [500, 'Comment cannot exceed 500 characters'],
       default: '',
     },
+    isHidden: {
+      type: Boolean,
+      default: false,
+      index: true,
+    },
   },
   {
     timestamps: true,

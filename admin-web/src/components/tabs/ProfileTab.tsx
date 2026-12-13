@@ -10,7 +10,6 @@ export const ProfileTab: React.FC = () => {
   const [city, setCity] = useState('Ahmedabad');
   const [bio, setBio] = useState('');
   const [notifications, setNotifications] = useState(true);
-  const [mfaEnabled, setMfaEnabled] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -31,7 +30,6 @@ export const ProfileTab: React.FC = () => {
       setCity(meRes.user.city || 'Ahmedabad');
       setBio(meRes.user.bio || '');
       setNotifications(meRes.user.preferences?.notifications !== false);
-      setMfaEnabled(Boolean(meRes.user.staffSecurity?.mfaEnabled));
       setSessions(sessRes.sessions || []);
       setActivity(actRes.logs || []);
     } catch (err: any) {
@@ -70,17 +68,6 @@ export const ProfileTab: React.FC = () => {
     }
   };
 
-  const handleToggleMfa = async () => {
-    setError(null);
-    try {
-      const res = await adminApi.toggleMyMfa(!mfaEnabled);
-      setMfaEnabled(res.mfaEnabled);
-      setMsg(`MFA ${res.mfaEnabled ? 'enabled' : 'disabled'}.`);
-    } catch (err: any) {
-      setError(err.message || 'Failed to update MFA setting.');
-    }
-  };
-
   const handleRevokeSession = async (sessionId: string) => {
     try {
       await adminApi.revokeMySession(sessionId);
@@ -102,7 +89,7 @@ export const ProfileTab: React.FC = () => {
       <div className="flex border-b border-[#DDE1E5] gap-4 text-[13px]">
         {[
           { id: 'profile', label: 'Profile & permissions' },
-          { id: 'security', label: 'Security & MFA' },
+          { id: 'security', label: 'Security' },
           { id: 'sessions', label: 'Active sessions' },
           { id: 'activity', label: 'Personal activity' },
         ].map((t) => (
@@ -204,7 +191,7 @@ export const ProfileTab: React.FC = () => {
       )}
 
       {subTab === 'security' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="max-w-lg">
           <form onSubmit={handleChangePassword} className="bg-white border border-[#DDE1E5] rounded-lg p-5 space-y-4">
             <h2 className="text-sm font-semibold text-[#18232B]">Change password</h2>
             <div>
@@ -234,24 +221,6 @@ export const ProfileTab: React.FC = () => {
               Update password
             </button>
           </form>
-
-          <div className="bg-white border border-[#DDE1E5] rounded-lg p-5 space-y-4">
-            <h2 className="text-sm font-semibold text-[#18232B]">Multi-Factor Authentication (MFA)</h2>
-            <p className="text-xs text-[#667085]">
-              Require secondary verification for high-impact administrative actions.
-            </p>
-            <div className="flex items-center justify-between pt-2">
-              <span className="text-xs font-medium text-[#18232B]">
-                Status: {mfaEnabled ? 'Enabled' : 'Disabled'}
-              </span>
-              <button
-                onClick={handleToggleMfa}
-                className="h-9 px-4 border border-[#DDE1E5] rounded-md text-xs font-medium hover:bg-[#F7F8FA]"
-              >
-                {mfaEnabled ? 'Disable MFA' : 'Enable MFA'}
-              </button>
-            </div>
-          </div>
         </div>
       )}
 
