@@ -717,45 +717,49 @@ export const MonetizationTab: React.FC = () => {
             </div>
           </div>
 
-          {/* Financial Escrow & Platform Health Section */}
+          {/* Cost-Sharing Ledger Summary */}
           <div className="card p-6 space-y-4 shadow-xs">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-surface-subtle pb-4">
               <div>
                 <h2 className="text-sm font-bold text-textMain flex items-center space-x-2">
-                  <span>Financial Escrow & Corridor Clearing Ledger</span>
+                  <span>Peer Cost-Sharing & Sandbox Ledger</span>
                   <span className="badge badge-green text-[10px]">Zero Commission P2P</span>
                 </h2>
                 <p className="text-xs text-textMuted mt-0.5">
-                  Real-time audit of passenger contributions held in transit vs. settled to driver bank accounts
+                  Actual database-recorded passenger contributions, sandbox settlements, and refunds
                 </p>
               </div>
 
               <div className="flex items-center space-x-2">
-                <span className="flex items-center space-x-1.5 text-xs text-emerald-800 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Payment Gateway: Live & Verified</span>
-                  <span className="text-[10px] font-mono text-emerald-600">(24ms latency)</span>
+                <span className="flex items-center space-x-1.5 text-xs text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200">
+                  <span>Academic Sandbox Mode (No real-money gateway)</span>
                 </span>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="p-4 rounded-xl bg-surface border border-surface-subtle">
-                <div className="text-xs font-bold text-textMuted uppercase tracking-wider">Held in Transit Escrow</div>
-                <div className="text-2xl font-extrabold text-amber-700 mt-1 font-mono">₹2.3K</div>
-                <p className="text-[11px] text-textMuted mt-1">Locked until passenger drop-off PIN confirmation</p>
+                <div className="text-xs font-bold text-textMuted uppercase tracking-wider">Held / Pending Confirmation</div>
+                <div className="text-2xl font-extrabold text-amber-700 mt-1 font-mono">
+                  {fmt(reconMetrics.escrowHeld)}
+                </div>
+                <p className="text-[11px] text-textMuted mt-1">Contributions awaiting trip completion</p>
               </div>
 
               <div className="p-4 rounded-xl bg-surface border border-surface-subtle">
-                <div className="text-xs font-bold text-textMuted uppercase tracking-wider">Settled to Driver Bank A/Cs</div>
-                <div className="text-2xl font-extrabold text-emerald-800 mt-1 font-mono">₹650</div>
-                <p className="text-[11px] text-textMuted mt-1">Disbursed via automated IMPS/UPI clearing</p>
+                <div className="text-xs font-bold text-textMuted uppercase tracking-wider">Confirmed Contributions</div>
+                <div className="text-2xl font-extrabold text-emerald-800 mt-1 font-mono">
+                  {fmt(reconMetrics.settled)}
+                </div>
+                <p className="text-[11px] text-textMuted mt-1">Recorded in MongoDB transaction ledger</p>
               </div>
 
               <div className="p-4 rounded-xl bg-surface border border-surface-subtle">
-                <div className="text-xs font-bold text-textMuted uppercase tracking-wider">Corridor Safety Contingency Pool</div>
-                <div className="text-2xl font-extrabold text-textMain mt-1 font-mono">₹33</div>
-                <p className="text-[11px] text-textMuted mt-1">Reserved for rider insurance & emergency response</p>
+                <div className="text-xs font-bold text-textMuted uppercase tracking-wider">Refunded Contributions</div>
+                <div className="text-2xl font-extrabold text-textMain mt-1 font-mono">
+                  {fmt(reconMetrics.refunded)}
+                </div>
+                <p className="text-[11px] text-textMuted mt-1">Total sandbox/cancelled booking refunds</p>
               </div>
             </div>
           </div>

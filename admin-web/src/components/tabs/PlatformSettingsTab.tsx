@@ -257,8 +257,8 @@ export const PlatformSettingsTab: React.FC = () => {
         >
           <ConfigRow
             label="CO₂ Saved Per Booking"
-            description="Estimated kg of CO₂ emissions prevented per completed passenger booking"
-            value={config.co2SavedKgPerBooking}
+            description="Academic estimation factor of kg CO₂ prevented per completed shared booking"
+            value={config.co2SavedKgPerBooking ?? 4.2}
             unit="kg"
             type="number"
             accent="text-teal-700"
