@@ -1,4 +1,4 @@
-﻿# Sahyān — Reliable Windows Flutter Launcher
+# Sahyān — Reliable Windows Flutter Launcher
 # Fixes non-ASCII path ("ā") issues and stale Flutter asset/font caches automatically.
 
 $ErrorActionPreference = "Stop"
