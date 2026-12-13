@@ -44,6 +44,7 @@ async function requestWithTimeout<T>(
   try {
     const res = await fetch(url, {
       ...options,
+      credentials: 'include',
       signal: controller.signal,
       headers: {
         'Accept': 'application/json',
@@ -105,18 +106,186 @@ export const adminApi = {
   async login(email: string, password: string) {
     const data = await requestWithTimeout<{
       token: string;
-      user: { _id: string; name: string; email: string; role: string };
+      effectivePermissions?: string[];
+      user: { _id: string; id?: string; name: string; email: string; phone?: string; role: string; accountStatus?: string; lastLoginAt?: string };
     }>(`${BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
 
-    const ADMIN_ROLES = ['admin', 'super_admin', 'safety_officer', 'support_lead'];
+    const ADMIN_ROLES = [
+      'super_admin',
+      'operations_admin',
+      'verification_admin',
+      'safety_officer',
+      'support_admin',
+      'finance_admin',
+      'readonly_auditor',
+      'custom',
+      'admin',
+      'support_lead',
+    ];
     if (!ADMIN_ROLES.includes(data.user.role)) {
       throw new ApiError('Access denied. Administrator privileges required.', 403);
     }
     return data;
+  },
+
+  async logout() {
+    return requestWithTimeout<{ success: boolean }>(`${BASE_URL}/auth/logout`, {
+      method: 'POST',
+    });
+  },
+
+  async getMe() {
+    return requestWithTimeout<{
+      user: any;
+      effectivePermissions: string[];
+      roleLabel: string;
+    }>(`${BASE_URL}/admin/me`);
+  },
+
+  async updateMyProfile(payload: { name?: string; bio?: string; city?: string; notifications?: boolean }) {
+    return requestWithTimeout<{ user: any; effectivePermissions: string[] }>(`${BASE_URL}/admin/me/profile`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async changeMyPassword(currentPassword: string, newPassword: string) {
+    return requestWithTimeout<{ message: string }>(`${BASE_URL}/admin/me/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  },
+
+  async getMySessions() {
+    return requestWithTimeout<{ sessions: any[] }>(`${BASE_URL}/admin/me/sessions`);
+  },
+
+  async revokeMySession(sessionId: string) {
+    return requestWithTimeout<{ message: string }>(`${BASE_URL}/admin/me/sessions/${sessionId}`, {
+      method: 'DELETE',
+    });
+  },
+
+  async getMyActivity() {
+    return requestWithTimeout<{ logs: any[] }>(`${BASE_URL}/admin/me/activity`);
+  },
+
+  async getStaff() {
+    return requestWithTimeout<{ staff: any[]; invitations: any[] }>(`${BASE_URL}/admin/staff`);
+  },
+
+  async inviteStaff(payload: { name: string; email: string; role: string; customRoleId?: string }) {
+    return requestWithTimeout<{ invitation: any; inviteToken: string }>(`${BASE_URL}/admin/staff/invite`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async acceptStaffInvite(payload: { token: string; password: string; phone?: string }) {
+    return requestWithTimeout<{ user: any }>(`${BASE_URL}/admin/staff/accept-invite`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async suspendStaff(id: string, status: 'active' | 'suspended', reason: string) {
+    return requestWithTimeout<{ user: any }>(`${BASE_URL}/admin/staff/${id}/suspend`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, reason }),
+    });
+  },
+
+  async revokeStaffSessions(id: string) {
+    return requestWithTimeout<{ message: string }>(`${BASE_URL}/admin/staff/${id}/revoke-sessions`, {
+      method: 'POST',
+    });
+  },
+
+  async getRoles() {
+    return requestWithTimeout<{ allPermissions: string[]; systemTemplates: any[]; customRoles: any[] }>(
+      `${BASE_URL}/admin/roles`
+    );
+  },
+
+  async createRole(payload: { name: string; description: string; permissions: string[] }) {
+    return requestWithTimeout<{ role: any }>(`${BASE_URL}/admin/roles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async updateRole(id: string, payload: { name?: string; description?: string; permissions?: string[] }) {
+    return requestWithTimeout<{ role: any }>(`${BASE_URL}/admin/roles/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getVehicles(params: { page?: number; limit?: number; status?: string; search?: string } = {}) {
+    const qs = new URLSearchParams();
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    if (params.status) qs.set('status', params.status);
+    if (params.search) qs.set('search', params.search);
+    return requestWithTimeout<{ vehicles: any[]; pagination: any }>(`${BASE_URL}/admin/vehicles?${qs.toString()}`);
+  },
+
+  async verifyVehicle(id: string, action: 'approve' | 'reject', reason?: string) {
+    return requestWithTimeout<{ vehicle: any }>(`${BASE_URL}/admin/vehicles/${id}/verify`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, reason }),
+    });
+  },
+
+  async getAnnouncements() {
+    return requestWithTimeout<{ announcements: any[] }>(`${BASE_URL}/admin/announcements`);
+  },
+
+  async createAnnouncement(payload: { title: string; body: string; targetAudience: string }) {
+    return requestWithTimeout<{ announcement: any }>(`${BASE_URL}/admin/announcements`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async publishAnnouncement(id: string) {
+    return requestWithTimeout<{ announcement: any }>(`${BASE_URL}/admin/announcements/${id}/publish`, {
+      method: 'POST',
+    });
+  },
+
+  async getServiceAreas() {
+    return requestWithTimeout<{ defaultCity: string; serviceAreas: any[] }>(`${BASE_URL}/admin/service-areas`);
+  },
+
+  async updateServiceAreas(payload: { defaultCity: string; serviceAreas: any[]; reason: string }) {
+    return requestWithTimeout<{ defaultCity: string; serviceAreas: any[]; version: number }>(
+      `${BASE_URL}/admin/service-areas`,
+      {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }
+    );
+  },
+
+  async globalSearch(q: string) {
+    return requestWithTimeout<{ users: any[]; rides: any[]; tickets: any[] }>(
+      `${BASE_URL}/admin/search?q=${encodeURIComponent(q)}`
+    );
   },
 
   async getStats(): Promise<AdminStats> {

@@ -4,6 +4,7 @@ const Vehicle = require('../models/Vehicle');
 const User = require('../models/User');
 const Booking = require('../models/Booking');
 const PaymentTransaction = require('../models/PaymentTransaction');
+const PlatformConfig = require('../models/PlatformConfig');
 const OsrmRouteProvider = require('../services/location/providers/osrmRouteProvider');
 const osrmRouteProvider = new OsrmRouteProvider();
 const routeCalculationService = require('../services/routeCalculationService');
@@ -200,7 +201,16 @@ const createRide = async (req, res, next) => {
       });
     }
 
-    // 7. Seats and contribution validation
+    // 7b. Enforce persistent PlatformConfig policies
+    const platformConfig = await PlatformConfig.getGlobal();
+    if (platformConfig.maintenanceMode) {
+      return res.status(503).json({
+        success: false,
+        message: platformConfig.maintenanceMessage || 'Platform is currently in maintenance mode. New ride publication is temporarily paused.',
+      });
+    }
+
+    // 7c. Seats, distance, and contribution validation against PlatformConfig
     const parsedAvailableSeats = Number(availableSeats);
     if (!Number.isInteger(parsedAvailableSeats) || parsedAvailableSeats < 1) {
       return res.status(400).json({
@@ -216,11 +226,33 @@ const createRide = async (req, res, next) => {
       });
     }
 
+    if (parsedAvailableSeats > platformConfig.maxSeatsPerRide) {
+      return res.status(400).json({
+        success: false,
+        message: `Available seats (${parsedAvailableSeats}) exceed platform maximum (${platformConfig.maxSeatsPerRide}).`,
+      });
+    }
+
+    const distanceKm = distanceMeters / 1000;
+    if (distanceKm > platformConfig.maxRideDistanceKm) {
+      return res.status(400).json({
+        success: false,
+        message: `Ride distance (${Math.round(distanceKm)} km) exceeds platform maximum (${platformConfig.maxRideDistanceKm} km).`,
+      });
+    }
+
     const parsedContribution = Number(contributionPerSeat);
     if (isNaN(parsedContribution) || parsedContribution < 0) {
       return res.status(400).json({
         success: false,
         message: 'Contribution per seat must be a non-negative number.',
+      });
+    }
+
+    if (parsedContribution > platformConfig.maxContributionPerSeat) {
+      return res.status(400).json({
+        success: false,
+        message: `Contribution per seat (₹${parsedContribution}) exceeds platform maximum (₹${platformConfig.maxContributionPerSeat}).`,
       });
     }
 

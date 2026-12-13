@@ -465,7 +465,7 @@ test('13. RBAC: support_lead is denied force refunding a booking with 403 Forbid
   assert.match(data.message, /Access denied/i);
 });
 
-test('14. RBAC: safety_officer is permitted updating platform config with 200 OK', async () => {
+test('14. RBAC: safety_officer is denied updating platform config with 403 Forbidden', async () => {
   const safetyOfficer = await User.findOne({ role: 'safety_officer' });
   const safetyToken = jwt.sign({ id: safetyOfficer._id, role: safetyOfficer.role }, getJwtSecret(), { expiresIn: '1h' });
 
@@ -477,9 +477,7 @@ test('14. RBAC: safety_officer is permitted updating platform config with 200 OK
     },
     body: JSON.stringify({ maxSeatsPerRide: 5 }),
   });
-  assert.strictEqual(res.status, 200);
-  const data = await res.json();
-  assert.strictEqual(data.success, true);
+  assert.strictEqual(res.status, 403);
 });
 
 test('15. RBAC: safety_officer is permitted force refunding a booking with 200 OK', async () => {

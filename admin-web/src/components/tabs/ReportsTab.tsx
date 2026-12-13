@@ -10,7 +10,12 @@ import {
   FileCheck2,
 } from 'lucide-react';
 
-export const ReportsTab: React.FC = () => {
+interface ReportsTabProps {
+  onActionCompleted?: () => void;
+  onOpenBroadcast?: () => void;
+}
+
+export const ReportsTab: React.FC<ReportsTabProps> = ({ onActionCompleted, onOpenBroadcast }) => {
   const [reports, setReports] = useState<ReportItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

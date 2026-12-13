@@ -1,22 +1,38 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+require('../models/Role');
 const { getJwtSecret } = require('../config/jwt');
 const { verifyFirebaseIdToken } = require('../config/firebase');
+const {
+  ADMIN_ROLES,
+  hasPermission,
+  isAdminRole,
+  resolveEffectivePermissions,
+} = require('../config/permissions');
 
 /**
- * Extracts bearer token from request Authorization header.
+ * Extracts bearer token from Authorization header or HttpOnly admin cookie.
  */
 const extractBearerToken = (req) => {
   const authHeader = req.headers.authorization;
   if (authHeader && authHeader.startsWith('Bearer ')) {
     return authHeader.split(' ')[1].trim();
   }
+  if (req.headers.cookie) {
+    const cookies = req.headers.cookie.split(';');
+    for (const part of cookies) {
+      const [k, ...rest] = part.trim().split('=');
+      if (k === 'sahyan_admin_session') {
+        return decodeURIComponent(rest.join('='));
+      }
+    }
+  }
   return null;
 };
 
 /**
  * Authenticates requests via Firebase ID Token first, with seamless fallback
- * to legacy custom JWT for ongoing migration compatibility.
+ * to custom JWT. Enforces suspension, tokenVersion revocation, and session revocation.
  */
 const authenticate = async (req, res, next) => {
   try {
@@ -36,12 +52,16 @@ const authenticate = async (req, res, next) => {
     try {
       firebaseDecoded = await verifyFirebaseIdToken(token);
       if (firebaseDecoded && firebaseDecoded.uid) {
-        user = await User.findOne({ firebaseUid: firebaseDecoded.uid });
+        user = await User.findOne({ firebaseUid: firebaseDecoded.uid }).populate('customRole');
 
-        // Safe auto-link for existing users with verified matching email
+        // Safe auto-link ONLY for non-privileged public users with verified matching email.
+        // Privileged admin accounts must never be auto-linked via unverified email matching.
         if (!user && firebaseDecoded.email && firebaseDecoded.email_verified) {
-          const matchingUser = await User.findOne({ email: firebaseDecoded.email.toLowerCase().trim() });
-          if (matchingUser && !matchingUser.firebaseUid) {
+          const matchingUser = await User.findOne({
+            email: firebaseDecoded.email.toLowerCase().trim(),
+          }).populate('customRole');
+
+          if (matchingUser && !matchingUser.firebaseUid && !isAdminRole(matchingUser.role)) {
             matchingUser.firebaseUid = firebaseDecoded.uid;
             matchingUser.firebaseProviders.push({
               providerId: firebaseDecoded.firebase?.sign_in_provider || 'google.com',
@@ -54,23 +74,21 @@ const authenticate = async (req, res, next) => {
         }
       }
     } catch (fbErr) {
-      // If token expired in Firebase, do not fallback to JWT if it was clearly a Firebase token
       if (fbErr.code === 'auth/id-token-expired' || token.startsWith('mock_firebase_expired')) {
         return res.status(401).json({
           success: false,
           message: 'Firebase ID token has expired. Please refresh your session.',
         });
       }
-      // Otherwise proceed to legacy JWT check
     }
 
-    // 2. Fallback to legacy custom JWT if not verified via Firebase
+    // 2. Fallback to custom JWT if not verified via Firebase
     if (!user && !firebaseDecoded) {
       try {
         const secret = getJwtSecret();
         const decoded = jwt.verify(token, secret);
         if (decoded && decoded.id) {
-          const candidateUser = await User.findById(decoded.id);
+          const candidateUser = await User.findById(decoded.id).populate('customRole');
           if (candidateUser) {
             if (decoded.tv !== undefined && decoded.tv !== (candidateUser.tokenVersion || 0)) {
               return res.status(401).json({
@@ -78,6 +96,16 @@ const authenticate = async (req, res, next) => {
                 message: 'Session has been revoked. Please log in again.',
               });
             }
+            if (decoded.sid && candidateUser.staffSecurity && Array.isArray(candidateUser.staffSecurity.activeSessions)) {
+              const sess = candidateUser.staffSecurity.activeSessions.find((s) => s.sessionId === decoded.sid);
+              if (!sess || sess.revokedAt) {
+                return res.status(401).json({
+                  success: false,
+                  message: 'Administrative session has been revoked. Please log in again.',
+                });
+              }
+            }
+            req.sessionId = decoded.sid || null;
             user = candidateUser;
           }
         }
@@ -95,8 +123,8 @@ const authenticate = async (req, res, next) => {
       });
     }
 
-    // Account suspension check
-    if (user.accountStatus === 'suspended' && user.role !== 'admin') {
+    // Universal suspension check (no exemptions for admin roles)
+    if (user.accountStatus === 'suspended') {
       return res.status(403).json({
         success: false,
         errorCode: 'ACCOUNT_SUSPENDED',
@@ -107,6 +135,7 @@ const authenticate = async (req, res, next) => {
     }
 
     req.user = user;
+    req.effectivePermissions = resolveEffectivePermissions(user);
     if (firebaseDecoded) {
       req.firebaseUser = firebaseDecoded;
     }
@@ -119,10 +148,6 @@ const authenticate = async (req, res, next) => {
   }
 };
 
-/**
- * Validates Firebase ID Token exclusively and attaches decoded payload,
- * without requiring the User to already exist in MongoDB (used by bootstrap endpoint).
- */
 const verifyFirebaseTokenOnly = async (req, res, next) => {
   try {
     const token = extractBearerToken(req);
@@ -158,16 +183,16 @@ const optionalAuth = async (req, res, next) => {
     try {
       const fbDecoded = await verifyFirebaseIdToken(token);
       if (fbDecoded && fbDecoded.uid) {
-        user = await User.findOne({ firebaseUid: fbDecoded.uid });
+        user = await User.findOne({ firebaseUid: fbDecoded.uid }).populate('customRole');
       }
-    } catch (_) { }
+    } catch (_) {}
 
     if (!user) {
       try {
         const secret = getJwtSecret();
         const decoded = jwt.verify(token, secret);
-        user = await User.findById(decoded.id);
-      } catch (_) { }
+        user = await User.findById(decoded.id).populate('customRole');
+      } catch (_) {}
     }
 
     req.user = user || null;
@@ -178,8 +203,6 @@ const optionalAuth = async (req, res, next) => {
   }
 };
 
-const ADMIN_ROLES = ['admin', 'super_admin', 'safety_officer', 'support_lead'];
-
 const adminAuth = (req, res, next) => {
   if (!req.user || !ADMIN_ROLES.includes(req.user.role)) {
     return res.status(403).json({
@@ -187,9 +210,40 @@ const adminAuth = (req, res, next) => {
       message: 'Access denied. Administrative privileges required.',
     });
   }
+  if (req.user.accountStatus === 'suspended') {
+    return res.status(403).json({
+      success: false,
+      errorCode: 'ACCOUNT_SUSPENDED',
+      message: 'Administrative account is suspended.',
+    });
+  }
   next();
 };
 
+/**
+ * Granular permission enforcement middleware (authoritative).
+ */
+const requirePermission = (permission) => {
+  return (req, res, next) => {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication required.',
+      });
+    }
+    if (!hasPermission(req.user, permission)) {
+      return res.status(403).json({
+        success: false,
+        message: `Access denied. Missing required permission: ${permission}`,
+      });
+    }
+    return next();
+  };
+};
+
+/**
+ * Strict role enforcement without legacy 'admin' bypass.
+ */
 const requireRole = (allowedRoles = []) => {
   return (req, res, next) => {
     if (!req.user) {
@@ -200,18 +254,7 @@ const requireRole = (allowedRoles = []) => {
     }
 
     const userRole = req.user.role;
-    if (userRole === 'super_admin') {
-      return next();
-    }
-
-    if (allowedRoles.length === 1 && allowedRoles[0] === 'super_admin') {
-      return res.status(403).json({
-        success: false,
-        message: 'Access denied. Operation requires super_admin role.',
-      });
-    }
-
-    if (userRole === 'admin' || allowedRoles.includes(userRole)) {
+    if (userRole === 'super_admin' || allowedRoles.includes(userRole)) {
       return next();
     }
 
@@ -228,6 +271,7 @@ module.exports = {
   verifyFirebaseTokenOnly,
   optionalAuth,
   adminAuth,
+  requirePermission,
   requireRole,
   ADMIN_ROLES,
 };

@@ -79,6 +79,34 @@ const healthHandler = (req, res) => {
 app.get('/api/health', healthHandler);
 app.get('/api/v1/health', healthHandler);
 
+// Public platform policy endpoint for Flutter client synchronization
+const publicConfigHandler = async (req, res, next) => {
+  try {
+    const PlatformConfig = require('./models/PlatformConfig');
+    const config = await PlatformConfig.getGlobal();
+    res.status(200).json({
+      success: true,
+      data: {
+        version: config.version,
+        maxSeatsPerRide: config.maxSeatsPerRide,
+        maxContributionPerSeat: config.maxContributionPerSeat,
+        maxRideDistanceKm: config.maxRideDistanceKm,
+        requireDriverVerification: config.requireDriverVerification,
+        requireVehicleVerification: config.requireVehicleVerification,
+        maintenanceMode: config.maintenanceMode,
+        maintenanceMessage: config.maintenanceMessage,
+        defaultCity: config.defaultCity,
+        serviceAreas: (config.serviceAreas || []).filter((a) => a.active),
+        featureFlags: config.featureFlags,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+app.get('/api/config/public', publicConfigHandler);
+app.get('/api/v1/config/public', publicConfigHandler);
+
 // Mount API routes for both /api and /api/v1 prefixes
 ['/api', '/api/v1'].forEach((prefix) => {
   app.use(`${prefix}/auth`, authRoutes);

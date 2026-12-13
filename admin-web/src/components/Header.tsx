@@ -1,104 +1,230 @@
-import React from 'react';
-import { useAuth } from '../context/AuthContext';
-import { ShieldCheck, LogOut, Activity, Database, RefreshCw, Search, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, Menu, RefreshCw, ShieldAlert } from 'lucide-react';
+import { adminApi } from '../services/api';
+import { TabKey } from './Sidebar';
 
 interface HeaderProps {
-  dbConnected: boolean;
-  refreshing: boolean;
+  user: { name: string; email: string; role: string; roleLabel?: string } | null;
+  dbConnected: boolean | null;
   onRefresh: () => void;
+  refreshing: boolean;
+  onOpenMobileMenu: () => void;
+  onNavigateTab: (tab: TabKey) => void;
+  canManageSos?: boolean;
+  unreadSosCount?: number;
+  onOpenSafetyCenter?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ dbConnected, refreshing, onRefresh }) => {
-  const { user, logout } = useAuth();
+export const Header: React.FC<HeaderProps> = ({
+  user,
+  dbConnected,
+  onRefresh,
+  refreshing,
+  onOpenMobileMenu,
+  onNavigateTab,
+  canManageSos = false,
+  unreadSosCount = 0,
+  onOpenSafetyCenter,
+}) => {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<{ users: any[]; rides: any[]; tickets: any[] } | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const onClickOutside = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  }, []);
+
+  useEffect(() => {
+    const trimmed = query.trim();
+    if (trimmed.length < 2) {
+      setResults(null);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      setSearching(true);
+      try {
+        const res = await adminApi.globalSearch(trimmed);
+        setResults(res);
+        setOpen(true);
+      } catch {
+        setResults(null);
+      } finally {
+        setSearching(false);
+      }
+    }, 280);
+
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const initials = (user?.name || 'A').trim().charAt(0).toUpperCase();
 
   return (
-    <header className="h-16 bg-white/85 backdrop-blur-xl border-b border-surface-subtle px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 shadow-xs select-none transition-all">
-      {/* Brand & Title */}
-      <div className="flex items-center space-x-3.5">
-        <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-forest-dark to-forest flex items-center justify-center text-white font-extrabold text-base shadow-sm ring-2 ring-forest-mint/30 transform hover:scale-105 transition-transform">
-          S
-        </div>
-        <div>
-          <div className="flex items-center space-x-2">
-            <span className="font-extrabold text-lg text-textMain tracking-tight">Sahyān</span>
-            <span className="text-[10px] px-2 py-0.5 rounded-full bg-forest-light text-forest font-bold tracking-wider uppercase border border-forest-mint/50">
-              Admin OS
-            </span>
-          </div>
-          <p className="text-[11px] text-textMuted font-medium leading-none hidden sm:block">
-            Intelligent Corridor Operations & Moderation Console
-          </p>
+    <header className="h-14 bg-white border-b border-[#DDE1E5] px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        <button
+          onClick={onOpenMobileMenu}
+          className="lg:hidden p-1.5 rounded-md border border-[#DDE1E5] text-[#18232B] hover:bg-[#F7F8FA]"
+          aria-label="Open navigation menu"
+        >
+          <Menu className="w-4 h-4" />
+        </button>
+
+        {/* Permission-aware global search */}
+        <div ref={boxRef} className="relative w-full max-w-sm">
+          <Search className="w-4 h-4 text-[#667085] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onFocus={() => results && setOpen(true)}
+            placeholder="Search anything..."
+            aria-label="Global search"
+            className="w-full h-9 pl-9 pr-3 text-[13px] bg-[#F7F8FA] border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#667085] focus:bg-white focus:border-[#124D40] focus:outline-none"
+          />
+
+          {open && results && (
+            <div className="absolute left-0 right-0 mt-1.5 bg-white border border-[#DDE1E5] rounded-lg shadow-lg z-40 max-h-80 overflow-y-auto divide-y divide-[#DDE1E5]">
+              {searching && (
+                <div className="px-3 py-2.5 text-xs text-[#667085]">Searching...</div>
+              )}
+              {!searching &&
+                results.users.length === 0 &&
+                results.rides.length === 0 &&
+                results.tickets.length === 0 && (
+                  <div className="px-3 py-3 text-xs text-[#667085]">No matching records found.</div>
+                )}
+
+              {results.users.length > 0 && (
+                <div className="p-2">
+                  <div className="px-2 py-1 text-[11px] font-semibold uppercase text-[#667085]">
+                    Users
+                  </div>
+                  {results.users.map((u) => (
+                    <button
+                      key={u._id}
+                      onClick={() => {
+                        setOpen(false);
+                        onNavigateTab('users');
+                      }}
+                      className="w-full text-left px-2 py-1.5 rounded text-xs hover:bg-[#F7F8FA] flex items-center justify-between"
+                    >
+                      <span className="font-medium text-[#18232B]">{u.name}</span>
+                      <span className="text-[#667085]">{u.accountStatus}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {results.rides.length > 0 && (
+                <div className="p-2">
+                  <div className="px-2 py-1 text-[11px] font-semibold uppercase text-[#667085]">
+                    Rides
+                  </div>
+                  {results.rides.map((r) => (
+                    <button
+                      key={r._id}
+                      onClick={() => {
+                        setOpen(false);
+                        onNavigateTab('rides');
+                      }}
+                      className="w-full text-left px-2 py-1.5 rounded text-xs hover:bg-[#F7F8FA] flex items-center justify-between gap-2"
+                    >
+                      <span className="truncate text-[#18232B]">
+                        {r.origin?.address || 'Origin'} → {r.destination?.address || 'Destination'}
+                      </span>
+                      <span className="text-[#667085] shrink-0">{r.status}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {results.tickets.length > 0 && (
+                <div className="p-2">
+                  <div className="px-2 py-1 text-[11px] font-semibold uppercase text-[#667085]">
+                    Support Tickets
+                  </div>
+                  {results.tickets.map((t) => (
+                    <button
+                      key={t._id}
+                      onClick={() => {
+                        setOpen(false);
+                        onNavigateTab('tickets');
+                      }}
+                      className="w-full text-left px-2 py-1.5 rounded text-xs hover:bg-[#F7F8FA] flex items-center justify-between gap-2"
+                    >
+                      <span className="truncate text-[#18232B]">
+                        {t.ticketNumber} · {t.subject}
+                      </span>
+                      <span className="text-[#667085] shrink-0">{t.status}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Center: Command Palette Trigger Aesthetic + Operational Status */}
-      <div className="hidden lg:flex items-center space-x-3 text-xs">
-        {/* Quick Search trigger aesthetic */}
-        <div className="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-surface border border-surface-subtle text-textMuted text-xs w-64 hover:border-forest-mint transition-colors cursor-pointer">
-          <Search className="w-3.5 h-3.5 text-textLight" />
-          <span className="flex-1 truncate text-[11px]">Search corridors, rides, users...</span>
-          <kbd className="px-1.5 py-0.5 text-[9px] font-mono font-bold bg-white text-textMuted rounded border border-surface-subtle shadow-2xs">
-            ⌘K
-          </kbd>
-        </div>
+      {/* Right Status & Profile Controls */}
+      <div className="flex items-center gap-2.5 shrink-0">
+        {canManageSos && unreadSosCount > 0 && (
+          <button
+            onClick={onOpenSafetyCenter}
+            className="h-8 px-2.5 rounded-md bg-[#FEF2F2] border border-[#FECACA] text-[#DC2626] text-xs font-medium flex items-center gap-1.5"
+          >
+            <ShieldAlert className="w-3.5 h-3.5" />
+            <span>{unreadSosCount} SOS</span>
+          </button>
+        )}
 
-        {/* Database Status with live beacon */}
-        <div className="flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-emerald-50/80 border border-emerald-200/80 text-emerald-800 shadow-2xs">
-          <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+        <div
+          className="hidden sm:flex items-center gap-1.5 h-8 px-2.5 rounded-md border border-[#DDE1E5] bg-[#F7F8FA] text-xs text-[#667085]"
+          title="Database connectivity state"
+        >
+          <span
+            className={`w-2 h-2 rounded-full ${
+              dbConnected === null
+                ? 'bg-[#98A2B3]'
+                : dbConnected
+                ? 'bg-[#0F766E]'
+                : 'bg-[#DC2626]'
+            }`}
+          />
+          <span>
+            {dbConnected === null
+              ? 'Checking'
+              : dbConnected
+              ? 'Connected'
+              : 'Unavailable'}
           </span>
-          <Database className="w-3.5 h-3.5 text-emerald-700" />
-          <span className="font-semibold text-[11px]">
-            {dbConnected ? 'MongoDB Cluster Live' : 'DB Syncing'}
-          </span>
         </div>
 
-        {/* Telematics Status */}
-        <div className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-blue-50/80 border border-blue-200/80 text-blue-800 shadow-2xs">
-          <Activity className="w-3.5 h-3.5 text-blue-700 animate-pulse" />
-          <span className="font-semibold text-[11px]">Telematics Active</span>
-        </div>
-      </div>
-
-      {/* Right Controls: Sync button + User Profile + Logout */}
-      <div className="flex items-center space-x-3">
         <button
           onClick={onRefresh}
           disabled={refreshing}
-          className="flex items-center space-x-1.5 px-3 py-1.5 rounded-xl bg-white border border-surface-subtle text-textMain hover:border-forest-mint hover:bg-forest-light/40 transition-all cursor-pointer text-xs font-semibold shadow-2xs disabled:opacity-50 active:scale-95"
-          title="Synchronize live operational data"
+          className="h-8 px-2.5 rounded-md border border-[#DDE1E5] bg-white hover:bg-[#F7F8FA] text-xs font-medium text-[#18232B] flex items-center gap-1.5"
+          title="Refresh data"
         >
-          <RefreshCw className={`w-3.5 h-3.5 text-forest ${refreshing ? 'animate-spin' : ''}`} />
-          <span className="hidden sm:inline">{refreshing ? 'Syncing...' : 'Sync Live'}</span>
+          <RefreshCw className={`w-3.5 h-3.5 text-[#667085] ${refreshing ? 'animate-spin' : ''}`} />
+          <span className="hidden md:inline">Refresh</span>
         </button>
 
-        {/* User Info */}
-        <div className="flex items-center space-x-2.5 pl-2 border-l border-surface-subtle">
-          <div className="relative">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-forest to-emerald-600 text-white flex items-center justify-center font-bold text-xs shadow-xs ring-2 ring-forest-mint/40">
-              {user?.name ? user.name[0].toUpperCase() : 'A'}
-            </div>
-            <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-emerald-500 rounded-full border-2 border-white"></span>
-          </div>
-
-          <div className="hidden sm:block text-left">
-            <div className="text-xs font-bold text-textMain flex items-center space-x-1">
-              <span>{user?.name || 'Super Admin'}</span>
-              <ShieldCheck className="w-3.5 h-3.5 text-forest" />
-            </div>
-            <div className="text-[10px] text-textMuted font-medium truncate max-w-[130px]">
-              {user?.email || 'admin@sahyan.app'}
-            </div>
-          </div>
-        </div>
-
         <button
-          onClick={logout}
-          title="Sign out of Admin Console"
-          className="p-2 rounded-xl text-textMuted hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+          onClick={() => onNavigateTab('profile')}
+          className="w-8 h-8 rounded-full bg-[#124D40] text-white text-xs font-semibold flex items-center justify-center hover:bg-[#0E3D32]"
+          title={`${user?.name || 'Admin'} (${user?.roleLabel || user?.role || ''})`}
+          aria-label="Open administrator profile"
         >
-          <LogOut className="w-4 h-4" />
+          {initials}
         </button>
       </div>
     </header>

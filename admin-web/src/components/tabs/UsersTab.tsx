@@ -476,12 +476,15 @@ export const UsersTab: React.FC = () => {
                     u?.driverProfile?.onboardingStatus === 'approved' ||
                     !!u?.vehicle;
                   const isSuspended = u?.accountStatus === 'suspended';
+                  const ratingCount = typeof (u?.rating as any)?.count === 'number' ? (u.rating as any).count : 0;
                   const displayRating =
-                    typeof u?.rating === 'number'
+                    ratingCount === 0 && (u?.rating as any)?.average == null
+                      ? 'Not rated'
+                      : typeof u?.rating === 'number'
                       ? u.rating.toFixed(1)
                       : u?.rating && typeof (u.rating as any).average === 'number'
                       ? (u.rating as any).average.toFixed(1)
-                      : '4.9';
+                      : 'Not rated';
                   const userIdStr = String(u?._id || '');
                   const shortId = userIdStr ? userIdStr.slice(-6) : 'N/A';
                   const isChecked = selectedUserIds.has(userIdStr);

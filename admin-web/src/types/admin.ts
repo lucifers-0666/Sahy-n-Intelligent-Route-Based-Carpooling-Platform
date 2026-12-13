@@ -1,17 +1,37 @@
 export interface AdminStats {
   totalUsers?: number;
+  activeUsers?: number;
   verifiedDrivers?: number;
   pendingVerifications?: number;
+  vehiclesCount?: number;
+  approvedVehiclesCount?: number;
   activeRides?: number;
   activeJourneys?: number;
   scheduledRides?: number;
   completedRides?: number;
+  cancelledRides?: number;
+  totalBookings?: number;
   completedBookings?: number;
+  cancelledBookings?: number;
   totalCarbonSavedKg?: number;
   totalCo2SavedKg?: number;
   totalFuelSharedInr?: number;
   totalFuelSplit?: number;
+  seatUtilization?: number | null;
+  actualUserGrowth?: number | null;
+  rideActivitySeries?: { date: string; rides: number; completed: number }[];
+  recentBookings?: {
+    _id: string;
+    passengerName: string;
+    route: string;
+    status: string;
+    amount: number;
+    createdAt: string;
+  }[];
   openReports?: number;
+  activeSafetyIncidents?: number;
+  openTickets?: number;
+  pendingDisputes?: number;
   safetyReports?: {
     pending: number;
     resolved: number;
