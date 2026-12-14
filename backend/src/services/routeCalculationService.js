@@ -1,4 +1,5 @@
-const osrmRouteProvider = require('./location/providers/osrmRouteProvider');
+const OsrmRouteProvider = require('./location/providers/osrmRouteProvider');
+const osrmRouteProvider = new OsrmRouteProvider();
 
 /**
  * Sahyān Route Calculation Service
