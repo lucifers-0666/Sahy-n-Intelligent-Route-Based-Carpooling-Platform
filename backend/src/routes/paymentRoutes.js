@@ -4,6 +4,7 @@ const { authenticate } = require('../middleware/authMiddleware');
 const { paymentLimiter } = require('../middleware/rateLimiter');
 const {
   createOrder,
+  getCheckoutQuote,
   verifyPayment,
   releaseEscrow,
   handlePaymentWebhook,
@@ -16,6 +17,7 @@ const {
 router.post('/webhook', handlePaymentWebhook);
 
 // User protected payment routes require authentication and rate limiting
+router.get('/quote/:bookingId', authenticate, getCheckoutQuote);
 router.get('/my-transactions', authenticate, getMyTransactions);
 router.post('/order', authenticate, paymentLimiter, createOrder);
 router.post('/verify', authenticate, paymentLimiter, verifyPayment);

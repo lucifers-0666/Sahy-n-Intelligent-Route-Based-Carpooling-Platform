@@ -1,3 +1,4 @@
+import { notifyError } from './FeedbackHost';
 import React, { useState } from 'react';
 import { UserItem } from '../types/admin';
 import { UnmaskModal } from './UnmaskModal';
@@ -55,7 +56,7 @@ export const DriverKycDrawer: React.FC<DriverKycDrawerProps> = ({
       await onApprove(user._id);
       onClose();
     } catch (err: any) {
-      alert(`Approval error: ${err.message}`);
+      notifyError(`Approval error: ${err.message}`);
     } finally {
       setActionLoading(false);
     }
@@ -63,7 +64,7 @@ export const DriverKycDrawer: React.FC<DriverKycDrawerProps> = ({
 
   const handleReject = async () => {
     if (!rejectReason.trim()) {
-      alert('Please specify a rejection reason for the applicant.');
+      notifyError('Please specify a rejection reason for the applicant.');
       return;
     }
     setActionLoading(true);
@@ -71,7 +72,7 @@ export const DriverKycDrawer: React.FC<DriverKycDrawerProps> = ({
       await onReject(user._id, rejectReason.trim());
       onClose();
     } catch (err: any) {
-      alert(`Rejection error: ${err.message}`);
+      notifyError(`Rejection error: ${err.message}`);
     } finally {
       setActionLoading(false);
     }
@@ -84,15 +85,15 @@ export const DriverKycDrawer: React.FC<DriverKycDrawerProps> = ({
 
   const displayedPhone = unmaskedValues[`phone_${user._id}`] || user.phone;
   const displayedEmail = unmaskedValues[`email_${user._id}`] || user.email;
-  const displayedLicense = unmaskedValues[`license_${user._id}`] || user.driverProfile?.licenseNumber || 'GJ-01-****-0941';
+  const displayedLicense = unmaskedValues[`license_${user._id}`] || user.driverProfile?.licenseNumber || 'Not provided';
 
   // Get active document URL
   const currentDocUrl =
     activeDocTab === 'license'
-      ? user.driverProfile?.licenseDocUrl || 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=1200&q=80'
+      ? user.driverProfile?.licenseDocUrl
       : activeDocTab === 'rc'
-      ? user.driverProfile?.rcDocUrl || 'https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=1200&q=80'
-      : user.driverProfile?.idDocUrl || 'https://images.unsplash.com/photo-1584438784894-089d6a62b8fa?auto=format&fit=crop&w=1200&q=80';
+      ? user.driverProfile?.rcDocUrl
+      : user.driverProfile?.idDocUrl;
 
   return (
     <div className="fixed inset-0 z-50 overflow-hidden bg-black/60 backdrop-blur-sm animate-fade-in flex justify-end">
@@ -308,11 +309,11 @@ export const DriverKycDrawer: React.FC<DriverKycDrawerProps> = ({
                   transform: `scale(${zoomLevel}) rotate(${rotation}deg)`,
                 }}
               >
-                <img
+                {currentDocUrl ? <img
                   src={currentDocUrl}
                   alt="KYC Document Preview"
                   className="rounded-xl shadow-2xl border border-stone-800 max-h-[420px] object-contain select-none"
-                />
+                /> : <p className="text-sm text-stone-300 p-6 text-center">No document uploaded for this category.</p>}
               </div>
             </div>
 

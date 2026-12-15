@@ -1703,7 +1703,8 @@ const searchRides = async (req, res, next) => {
 const getCorridors = async (req, res, next) => {
   try {
     const activeRides = await Ride.find({
-      status: { $in: ['active', 'boarding'] },
+      status: { $in: ['scheduled', 'active', 'boarding'] },
+      availableSeats: { $gt: 0 },
     }).select('origin destination contributionPerSeat').lean();
 
     const corridors = [
@@ -1711,99 +1712,93 @@ const getCorridors = async (req, res, next) => {
         id: 'corridor_amd_raj',
         from: 'Ahmedabad',
         to: 'Rajkot',
-        price: 320,
+        price: null,
         distanceKm: 214,
-        avgDurationMinutes: 190,
+        avgDurationMinutes: null,
         viaHighway: 'NH47',
         fromLat: 23.0225,
         fromLng: 72.5714,
         toLat: 22.3039,
         toLng: 70.8022,
-        activeDriversCount: 12,
-        avgSpeedKmh: 94,
-        isEvFastlane: true,
+        activeDriversCount: 0,
+        avgSpeedKmh: null,
+        isEvFastlane: false,
       },
       {
         id: 'corridor_sur_bdq',
         from: 'Surat',
         to: 'Vadodara',
-        price: 210,
+        price: null,
         distanceKm: 152,
-        avgDurationMinutes: 130,
+        avgDurationMinutes: null,
         viaHighway: 'NH48',
         fromLat: 21.1702,
         fromLng: 72.8311,
         toLat: 22.3072,
         toLng: 73.1812,
-        activeDriversCount: 8,
-        avgSpeedKmh: 88,
-        isEvFastlane: true,
+        activeDriversCount: 0,
+        avgSpeedKmh: null,
+        isEvFastlane: false,
       },
       {
         id: 'corridor_bhuj_amd',
         from: 'Bhuj',
         to: 'Ahmedabad',
-        price: 388,
+        price: null,
         distanceKm: 332,
-        avgDurationMinutes: 320,
+        avgDurationMinutes: null,
         viaHighway: 'NH947',
         fromLat: 23.2420,
         fromLng: 69.6669,
         toLat: 23.0225,
         toLng: 72.5714,
-        activeDriversCount: 6,
-        avgSpeedKmh: 82,
+        activeDriversCount: 0,
+        avgSpeedKmh: null,
         isEvFastlane: false,
       },
       {
         id: 'corridor_raj_sur',
         from: 'Rajkot',
         to: 'Surat',
-        price: 520,
+        price: null,
         distanceKm: 420,
-        avgDurationMinutes: 410,
+        avgDurationMinutes: null,
         viaHighway: 'NH47',
         fromLat: 22.3039,
         fromLng: 70.8022,
         toLat: 21.1702,
         toLng: 72.8311,
-        activeDriversCount: 5,
-        avgSpeedKmh: 85,
-        isEvFastlane: true,
+        activeDriversCount: 0,
+        avgSpeedKmh: null,
+        isEvFastlane: false,
       },
       {
         id: 'corridor_morbi_raj',
         from: 'Morbi',
         to: 'Rajkot',
-        price: 120,
+        price: null,
         distanceKm: 68,
-        avgDurationMinutes: 70,
+        avgDurationMinutes: null,
         viaHighway: 'SH24',
         fromLat: 22.8120,
         fromLng: 70.8370,
         toLat: 22.3039,
         toLng: 70.8022,
-        activeDriversCount: 7,
-        avgSpeedKmh: 75,
+        activeDriversCount: 0,
+        avgSpeedKmh: null,
         isEvFastlane: false,
       },
     ];
 
-    if (activeRides.length > 0) {
-      corridors.forEach(c => {
-        const matching = activeRides.filter(r => 
-          (r.origin?.city && r.origin.city.toLowerCase() === c.from.toLowerCase()) ||
-          (r.destination?.city && r.destination.city.toLowerCase() === c.to.toLowerCase())
-        );
-        if (matching.length > 0) {
-          c.activeDriversCount = matching.length;
-          const avgPrice = Math.round(
-            matching.reduce((acc, curr) => acc + (curr.contributionPerSeat || c.price), 0) / matching.length
-          );
-          if (avgPrice > 0) c.price = avgPrice;
-        }
-      });
-    }
+    corridors.forEach(c => {
+      const matching = activeRides.filter(r =>
+        r.origin?.city?.toLowerCase() === c.from.toLowerCase() &&
+        r.destination?.city?.toLowerCase() === c.to.toLowerCase()
+      );
+      c.activeDriversCount = matching.length;
+      const prices = matching.map(r => r.contributionPerSeat).filter(p => Number.isFinite(p) && p >= 0);
+      c.price = prices.length ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length) : null;
+    });
 
     return res.status(200).json({
       success: true,

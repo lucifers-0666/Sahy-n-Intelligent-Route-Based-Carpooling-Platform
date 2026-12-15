@@ -196,7 +196,12 @@ const userSchema = new mongoose.Schema(
         },
       },
     ],
+    savedPlaces: [{ id: String, label: String, address: String, landmark: String }],
+    paymentMethods: [{ id: String, title: String, handle: String, isDefault: Boolean }],
     preferences: {
+      rideAlerts: { type: Boolean, default: true },
+      marketingEmails: { type: Boolean, default: false },
+      locationSharing: { type: Boolean, default: true },
       notifications: { type: Boolean, default: true },
       allowSmoking: { type: Boolean, default: false },
       allowPets: { type: Boolean, default: false },

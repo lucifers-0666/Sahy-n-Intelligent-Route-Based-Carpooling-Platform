@@ -1,3 +1,4 @@
+import { notifyError } from '../FeedbackHost';
 import React, { useState, useEffect } from 'react';
 import { RevenueStats, TransactionLedgerItem } from '../../types/admin';
 import { adminApi } from '../../services/api';
@@ -115,7 +116,7 @@ export const MonetizationTab: React.FC = () => {
       const res = await adminApi.reconcilePayment(bookingId);
       setAuditTarget(res.reconciliation || res.data || res);
     } catch (err: any) {
-      alert(err.message || 'Failed to perform reconciliation check');
+      notifyError(err.message || 'Failed to perform reconciliation check');
     } finally {
       setAuditLoading(false);
     }
@@ -311,7 +312,7 @@ export const MonetizationTab: React.FC = () => {
             </div>
           ) : (
             <div className="card p-0 overflow-hidden shadow-xs">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto admin-table-scroll" role="region" aria-label="Scrollable records" tabIndex={0}>
                 <table className="w-full text-left text-xs">
                   <thead>
                     <tr className="border-b border-surface-subtle bg-surface/50 text-[11px] font-bold text-textMuted uppercase tracking-wider">

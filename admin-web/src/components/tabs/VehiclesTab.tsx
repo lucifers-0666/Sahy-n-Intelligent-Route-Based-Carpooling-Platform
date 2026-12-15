@@ -117,7 +117,7 @@ export const VehiclesTab: React.FC = () => {
       )}
 
       <div className="bg-white border border-[#DDE1E5] rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto admin-table-scroll" role="region" aria-label="Scrollable records" tabIndex={0}>
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#DDE1E5] bg-[#F7F8FA] text-[11px] font-semibold uppercase tracking-wider text-[#667085]">

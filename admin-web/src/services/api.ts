@@ -36,7 +36,8 @@ function getAuthHeader(): Record<string, string> {
 async function requestWithTimeout<T>(
   url: string,
   options: RequestInit = {},
-  timeoutMs: number = 15000
+  timeoutMs: number = 15000,
+  preserveEnvelope: boolean = false
 ): Promise<T> {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -78,7 +79,7 @@ async function requestWithTimeout<T>(
     }
 
     const json = await res.json();
-    return json.data !== undefined ? json.data : json;
+    return !preserveEnvelope && json.data !== undefined ? json.data : json;
   } catch (err: any) {
     clearTimeout(timeoutId);
     if (err.name === 'AbortError') {
@@ -288,8 +289,8 @@ export const adminApi = {
     );
   },
 
-  async getStats(): Promise<AdminStats> {
-    return requestWithTimeout<AdminStats>(`${BASE_URL}/admin/stats`);
+  async getStats(days: 7 | 30 | 90 = 30): Promise<AdminStats> {
+    return requestWithTimeout<AdminStats>(`${BASE_URL}/admin/stats?days=${days}`);
   },
 
   async getUsers(params?: {
@@ -583,7 +584,7 @@ export const adminApi = {
     if (params?.search) searchParams.set('search', params.search);
 
     const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
-    const res = await requestWithTimeout<any>(`${BASE_URL}/admin/disputes${query}`);
+    const res = await requestWithTimeout<any>(`${BASE_URL}/admin/disputes${query}`, {}, 15000, true);
     return {
       data: Array.isArray(res) ? res : (res?.data || []),
       total: res?.total || (Array.isArray(res) ? res.length : 0),
@@ -629,7 +630,7 @@ export const adminApi = {
     if (params?.limit) searchParams.set('limit', String(params.limit));
 
     const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
-    const res = await requestWithTimeout<any>(`${BASE_URL}/admin/fraud/signals${query}`);
+    const res = await requestWithTimeout<any>(`${BASE_URL}/admin/fraud/signals${query}`, {}, 15000, true);
     return {
       data: Array.isArray(res) ? res : (res?.data || []),
       total: res?.total || (Array.isArray(res) ? res.length : 0),
@@ -662,7 +663,7 @@ export const adminApi = {
     if (params?.limit) searchParams.set('limit', String(params.limit));
 
     const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
-    const res = await requestWithTimeout<any>(`${BASE_URL}/admin/tickets${query}`);
+    const res = await requestWithTimeout<any>(`${BASE_URL}/admin/tickets${query}`, {}, 15000, true);
     return {
       data: res?.data || [],
       counts: res?.counts || { open: 0, in_progress: 0, resolved: 0, closed: 0 },
@@ -729,7 +730,7 @@ export const adminApi = {
     if (params?.limit) searchParams.set('limit', String(params.limit));
 
     const query = searchParams.toString() ? `?${searchParams.toString()}` : '';
-    const res = await requestWithTimeout<any>(`${BASE_URL}/admin/transactions${query}`);
+    const res = await requestWithTimeout<any>(`${BASE_URL}/admin/transactions${query}`, {}, 15000, true);
     return {
       data: res?.data || [],
       metrics: res?.metrics || {

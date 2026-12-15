@@ -244,8 +244,8 @@ export interface SosIncident {
     status?: string;
   } | null;
   location: {
-    latitude: number;
-    longitude: number;
+    latitude: number | null;
+    longitude: number | null;
     address: string;
   };
   status: 'open' | 'investigating' | 'resolved' | 'dismissed';

@@ -1,3 +1,4 @@
+import { notifyError } from '../FeedbackHost';
 import React, { useState, useEffect } from 'react';
 import { BookingItem } from '../../types/admin';
 import { adminApi } from '../../services/api';
@@ -50,7 +51,7 @@ export const BookingsTab: React.FC = () => {
   const handleForceRefund = async () => {
     if (!selectedBooking) return;
     if (!refundReason.trim()) {
-      alert('Please specify a valid dispute reason to authorize force refund.');
+      notifyError('Please specify a valid dispute reason to authorize force refund.');
       return;
     }
     setRefundLoading(true);
@@ -61,7 +62,7 @@ export const BookingsTab: React.FC = () => {
       fetchBookings();
       setTimeout(() => setSelectedBooking(null), 1200);
     } catch (err: any) {
-      alert(`Force refund failed: ${err.message}`);
+      notifyError(`Force refund failed: ${err.message}`);
     } finally {
       setRefundLoading(false);
     }
@@ -145,7 +146,7 @@ export const BookingsTab: React.FC = () => {
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-surface-subtle shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto admin-table-scroll" role="region" aria-label="Scrollable records" tabIndex={0}>
             <table className="w-full text-left text-xs">
               <thead className="bg-surface text-textMuted font-bold uppercase tracking-wider border-b border-surface-subtle">
                 <tr>

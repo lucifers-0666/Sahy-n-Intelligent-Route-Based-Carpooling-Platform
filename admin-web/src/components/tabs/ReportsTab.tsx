@@ -1,3 +1,4 @@
+import { notifyError } from '../FeedbackHost';
 import React, { useState, useEffect } from 'react';
 import { ReportItem } from '../../types/admin';
 import { adminApi } from '../../services/api';
@@ -49,7 +50,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onActionCompleted, onOpe
 
   const handleResolveReport = async (reportId: string) => {
     if (!resolutionNotes.trim()) {
-      alert('Please enter resolution notes explaining the action taken.');
+      notifyError('Please enter resolution notes explaining the action taken.');
       return;
     }
 
@@ -60,7 +61,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onActionCompleted, onOpe
       setResolutionNotes('');
       fetchReports();
     } catch (err: any) {
-      alert(`Resolution failed: ${err.message}`);
+      notifyError(`Resolution failed: ${err.message}`);
     } finally {
       setActionLoading(false);
     }
@@ -123,7 +124,7 @@ export const ReportsTab: React.FC<ReportsTabProps> = ({ onActionCompleted, onOpe
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-surface-subtle shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto admin-table-scroll" role="region" aria-label="Scrollable records" tabIndex={0}>
             <table className="w-full text-left text-xs">
               <thead className="bg-surface text-textMuted font-bold uppercase tracking-wider border-b border-surface-subtle">
                 <tr>

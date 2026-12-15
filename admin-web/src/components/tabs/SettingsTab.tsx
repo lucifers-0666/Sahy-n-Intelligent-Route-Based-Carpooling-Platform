@@ -1,3 +1,4 @@
+import { formatUptime } from '../../utils/accessPresentation';
 import React, { useState, useEffect } from 'react';
 import { adminApi } from '../../services/api';
 import { RefreshCw } from 'lucide-react';
@@ -29,7 +30,7 @@ export const SettingsTab: React.FC = () => {
     const val = (state || 'unknown').toLowerCase();
     const cls =
       val === 'healthy' || val === 'operational'
-        ? 'bg-[#EBF3F0] text-[#124D40] border-[#D1E7E0]'
+        ? 'bg-[#EBF3F0] text-[#0B5D4B] border-[#D1E7E0]'
         : val === 'configured'
         ? 'bg-[#EFF6FF] text-[#1D4ED8] border-[#BFDBFE]'
         : val === 'degraded'
@@ -63,7 +64,7 @@ export const SettingsTab: React.FC = () => {
         </button>
       </div>
 
-      <div className="flex border-b border-[#DDE1E5] gap-4 text-[13px]">
+      <div className="flex overflow-x-auto border-b border-[#DDE1E5] gap-4 text-[13px]">
         {[
           { id: 'api', label: 'API & Database' },
           { id: 'realtime', label: 'Real-Time Services' },
@@ -73,9 +74,9 @@ export const SettingsTab: React.FC = () => {
           <button
             key={t.id}
             onClick={() => setSubTab(t.id as any)}
-            className={`pb-2.5 font-medium border-b-2 transition-colors ${
+            className={`pb-2.5 shrink-0 font-medium border-b-2 transition-colors ${
               subTab === t.id
-                ? 'border-[#124D40] text-[#124D40]'
+                ? 'border-[#0B5D4B] text-[#0B5D4B]'
                 : 'border-transparent text-[#667085] hover:text-[#18232B]'
             }`}
           >
@@ -109,7 +110,7 @@ export const SettingsTab: React.FC = () => {
               <div className="py-3 flex justify-between items-center">
                 <span className="text-[#667085]">API uptime</span>
                 <span className="font-mono text-xs text-[#18232B] tabular-nums">
-                  {telemetry.uptimeSeconds} s
+                  {formatUptime(telemetry.uptimeSeconds)}
                 </span>
               </div>
               <div className="py-3 flex justify-between items-center">

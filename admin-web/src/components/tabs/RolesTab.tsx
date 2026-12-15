@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { adminApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { hasPermission } from '../../utils/rbac';
+import { PermissionAccess } from '../PermissionAccess';
 import { Plus } from 'lucide-react';
 
 export const RolesTab: React.FC = () => {
@@ -39,13 +40,6 @@ export const RolesTab: React.FC = () => {
   useEffect(() => {
     load();
   }, []);
-
-  const grouped = allPermissions.reduce<Record<string, string[]>>((acc, perm) => {
-    const prefix = perm.split('.')[0] || 'general';
-    if (!acc[prefix]) acc[prefix] = [];
-    acc[prefix].push(perm);
-    return acc;
-  }, {});
 
   const togglePerm = (perm: string) => {
     setEditPerms((prev) =>
@@ -100,7 +94,7 @@ export const RolesTab: React.FC = () => {
               setEditPerms([]);
               setMsg(null);
             }}
-            className="h-9 px-3.5 bg-[#124D40] hover:bg-[#0E3D32] text-white text-xs font-medium rounded-md inline-flex items-center gap-1.5"
+            className="h-9 px-3.5 bg-[#0B5D4B] hover:bg-[#084C3A] text-white text-xs font-medium rounded-md inline-flex items-center gap-1.5"
           >
             <Plus className="w-4 h-4" />
             New custom role
@@ -114,7 +108,7 @@ export const RolesTab: React.FC = () => {
         </div>
       )}
       {msg && (
-        <div className="p-3 bg-[#EBF3F0] border border-[#D1E7E0] rounded-md text-xs text-[#124D40]">
+        <div className="p-3 bg-[#EBF3F0] border border-[#D1E7E0] rounded-md text-xs text-[#0B5D4B]">
           {msg}
         </div>
       )}
@@ -138,7 +132,7 @@ export const RolesTab: React.FC = () => {
                   }}
                   className={`w-full text-left px-3 py-2 rounded-md text-xs font-medium ${
                     !creating && selected?.key === t.key
-                      ? 'bg-[#EBF3F0] text-[#124D40] font-semibold'
+                      ? 'bg-[#EBF3F0] text-[#0B5D4B] font-semibold'
                       : 'hover:bg-[#F7F8FA] text-[#18232B]'
                   }`}
                 >
@@ -168,7 +162,7 @@ export const RolesTab: React.FC = () => {
                     }}
                     className={`w-full text-left px-3 py-2 rounded-md text-xs font-medium ${
                       !creating && selected?._id === r._id
-                        ? 'bg-[#EBF3F0] text-[#124D40] font-semibold'
+                        ? 'bg-[#EBF3F0] text-[#0B5D4B] font-semibold'
                         : 'hover:bg-[#F7F8FA] text-[#18232B]'
                     }`}
                   >
@@ -224,39 +218,18 @@ export const RolesTab: React.FC = () => {
             </div>
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {Object.entries(grouped).map(([group, perms]) => (
-              <div key={group} className="border border-[#EDEFF2] rounded-md p-3 space-y-2">
-                <div className="text-xs font-semibold uppercase tracking-wider text-[#667085]">
-                  {group}
-                </div>
-                <div className="space-y-1.5">
-                  {perms.map((p) => {
-                    const editable = canManage && (creating || (selected && !selected.isSystem));
-                    return (
-                      <label key={p} className="flex items-center gap-2 text-xs text-[#18232B]">
-                        <input
-                          type="checkbox"
-                          checked={editPerms.includes(p)}
-                          disabled={!editable}
-                          onChange={() => editable && togglePerm(p)}
-                          className="rounded border-[#DDE1E5] text-[#124D40]"
-                        />
-                        <span className="font-mono text-[11px]">{p}</span>
-                      </label>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[#667085]">
+            <span>{editPerms.length} permissions selected</span>
+            <span>{selected?.isSystem ? 'System roles are read-only' : canManage ? 'Changes apply after saving' : 'Read-only access'}</span>
           </div>
+          <PermissionAccess permissions={allPermissions} selected={editPerms} editable={Boolean(canManage && (creating || (selected && !selected.isSystem)))} onToggle={togglePerm} />
 
           {canManage && (creating || (selected && !selected.isSystem)) && (
-            <div className="pt-3 border-t border-[#DDE1E5] flex justify-end">
+            <div className="sticky bottom-0 py-3 bg-white border-t border-[#DDE1E5] flex justify-end">
               <button
                 onClick={handleSaveCustom}
                 disabled={saving || (creating && !newName.trim())}
-                className="h-9 px-4 bg-[#124D40] hover:bg-[#0E3D32] text-white text-xs font-medium rounded-md disabled:opacity-50"
+                className="h-9 px-4 bg-[#0B5D4B] hover:bg-[#084C3A] text-white text-xs font-medium rounded-md disabled:opacity-50"
               >
                 {saving ? 'Saving...' : creating ? 'Create custom role' : 'Save permissions'}
               </button>

@@ -1,3 +1,4 @@
+import { BrandMark } from '../components/BrandMark';
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { adminApi } from '../services/api';
@@ -64,11 +65,7 @@ export const LoginScreen: React.FC = () => {
       <div className="w-full max-w-md bg-white border border-[#DDE1E5] rounded-lg p-7 space-y-6">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2.5 mb-3">
-            <img
-              src="/favicon.svg"
-              alt="Sahyān logo"
-              className="w-8 h-8 rounded-md shrink-0"
-            />
+            <BrandMark className="w-7 h-7" />
             <span className="text-sm font-semibold text-[#18232B]">Sahyān Administration</span>
           </div>
           <h1 className="text-xl font-semibold text-[#18232B] tracking-tight">
@@ -89,7 +86,7 @@ export const LoginScreen: React.FC = () => {
         )}
 
         {successMsg && (
-          <div className="p-3 bg-[#EBF3F0] border border-[#D1E7E0] rounded-md flex items-start gap-2 text-xs text-[#124D40]">
+          <div className="p-3 bg-[#EBF3F0] border border-[#D1E7E0] rounded-md flex items-start gap-2 text-xs text-[#0B5D4B]">
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{successMsg}</span>
           </div>
@@ -109,7 +106,7 @@ export const LoginScreen: React.FC = () => {
                 placeholder="admin@sahyan.app"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full h-10 px-3 text-[13px] bg-white border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#98A2B3] focus:border-[#124D40] focus:outline-none"
+                className="w-full h-10 px-3 text-[13px] bg-white border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#98A2B3] focus:border-[#0B5D4B] focus:outline-none"
               />
             </div>
 
@@ -125,14 +122,14 @@ export const LoginScreen: React.FC = () => {
                 placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-10 px-3 text-[13px] bg-white border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#98A2B3] focus:border-[#124D40] focus:outline-none"
+                className="w-full h-10 px-3 text-[13px] bg-white border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#98A2B3] focus:border-[#0B5D4B] focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-10 bg-[#124D40] hover:bg-[#0E3D32] disabled:opacity-60 text-white font-medium text-[13px] rounded-md transition-colors flex items-center justify-center gap-2"
+              className="w-full h-10 bg-[#0B5D4B] hover:bg-[#084C3A] disabled:opacity-60 text-white font-medium text-[13px] rounded-md transition-colors flex items-center justify-center gap-2"
             >
               <span>{loading ? 'Signing in...' : 'Sign in'}</span>
               {!loading && <ArrowRight className="w-4 h-4" />}
@@ -151,7 +148,7 @@ export const LoginScreen: React.FC = () => {
                 placeholder="Paste invitation token"
                 value={inviteToken}
                 onChange={(e) => setInviteToken(e.target.value)}
-                className="w-full h-10 px-3 text-[13px] font-mono bg-white border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#98A2B3] focus:border-[#124D40] focus:outline-none"
+                className="w-full h-10 px-3 text-[13px] font-mono bg-white border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#98A2B3] focus:border-[#0B5D4B] focus:outline-none"
               />
             </div>
 
@@ -165,7 +162,7 @@ export const LoginScreen: React.FC = () => {
                 placeholder="+919876543210"
                 value={invitePhone}
                 onChange={(e) => setInvitePhone(e.target.value)}
-                className="w-full h-10 px-3 text-[13px] bg-white border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#98A2B3] focus:border-[#124D40] focus:outline-none"
+                className="w-full h-10 px-3 text-[13px] bg-white border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#98A2B3] focus:border-[#0B5D4B] focus:outline-none"
               />
             </div>
 
@@ -180,14 +177,14 @@ export const LoginScreen: React.FC = () => {
                 placeholder="8+ chars, upper, lower, number, symbol"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full h-10 px-3 text-[13px] bg-white border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#98A2B3] focus:border-[#124D40] focus:outline-none"
+                className="w-full h-10 px-3 text-[13px] bg-white border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#98A2B3] focus:border-[#0B5D4B] focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full h-10 bg-[#124D40] hover:bg-[#0E3D32] disabled:opacity-60 text-white font-medium text-[13px] rounded-md transition-colors flex items-center justify-center gap-2"
+              className="w-full h-10 bg-[#0B5D4B] hover:bg-[#084C3A] disabled:opacity-60 text-white font-medium text-[13px] rounded-md transition-colors flex items-center justify-center gap-2"
             >
               <span>{loading ? 'Activating...' : 'Activate account'}</span>
             </button>
@@ -201,7 +198,7 @@ export const LoginScreen: React.FC = () => {
               setMode(mode === 'login' ? 'invite' : 'login');
               setError(null);
             }}
-            className="text-[#124D40] hover:underline font-medium"
+            className="text-[#0B5D4B] hover:underline font-medium"
           >
             {mode === 'login' ? 'Activate staff invitation' : 'Back to sign in'}
           </button>

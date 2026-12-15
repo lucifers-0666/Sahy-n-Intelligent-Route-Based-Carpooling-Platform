@@ -1,3 +1,4 @@
+import { roleLabel } from '../../utils/accessPresentation';
 import React, { useState, useEffect } from 'react';
 import { adminApi } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -10,6 +11,8 @@ export const StaffTab: React.FC = () => {
   const canSuspend = hasPermission('staff.suspend', user?.effectivePermissions, user?.role);
   const canUpdate = hasPermission('staff.update', user?.effectivePermissions, user?.role);
 
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('all');
   const [staff, setStaff] = useState<any[]>([]);
   const [invitations, setInvitations] = useState<any[]>([]);
   const [customRoles, setCustomRoles] = useState<any[]>([]);
@@ -87,6 +90,11 @@ export const StaffTab: React.FC = () => {
     }
   };
 
+  const filteredStaff = staff.filter(member =>
+    `${member.name} ${member.email} ${member.customRole?.name || roleLabel(member.role)}`.toLowerCase().includes(search.toLowerCase()) &&
+    (status === 'all' || member.accountStatus === status)
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -103,7 +111,7 @@ export const StaffTab: React.FC = () => {
               setInviteOpen(true);
               setIssuedToken(null);
             }}
-            className="h-9 px-3.5 bg-[#124D40] hover:bg-[#0E3D32] text-white text-xs font-medium rounded-md inline-flex items-center gap-1.5"
+            className="h-9 px-3.5 bg-[#0B5D4B] hover:bg-[#084C3A] text-white text-xs font-medium rounded-md inline-flex items-center gap-1.5"
           >
             <UserPlus className="w-4 h-4" />
             Invite staff
@@ -117,8 +125,14 @@ export const StaffTab: React.FC = () => {
         </div>
       )}
 
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex-1 min-w-[180px] text-xs font-medium text-[#12352E]">Search staff<input type="search" value={search} onChange={e => setSearch(e.target.value)} placeholder="Name, email or role" className="block mt-1 w-full h-10 px-3 border border-[#DDE1E5] rounded-md text-[13px]" /></label>
+        <label className="text-xs font-medium text-[#12352E]">Account status<select value={status} onChange={e => setStatus(e.target.value)} className="block mt-1 h-10 px-3 border border-[#DDE1E5] rounded-md text-[13px]"><option value="all">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="invited">Invited</option></select></label>
+        {(search || status !== 'all') && <button className="h-10 px-3 text-xs font-medium text-[#0B5D4B]" onClick={() => { setSearch(''); setStatus('all'); }}>Reset filters</button>}
+      </div>
+
       <div className="bg-white border border-[#DDE1E5] rounded-lg overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto admin-table-scroll" role="region" aria-label="Scrollable records" tabIndex={0}>
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#DDE1E5] bg-[#F7F8FA] text-[11px] font-semibold uppercase tracking-wider text-[#667085]">
@@ -136,14 +150,14 @@ export const StaffTab: React.FC = () => {
                     Loading staff accounts...
                   </td>
                 </tr>
-              ) : staff.length === 0 ? (
+              ) : filteredStaff.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-xs text-[#667085]">
-                    No administrative staff found.
+                    No staff match the current filters.
                   </td>
                 </tr>
               ) : (
-                staff.map((m) => {
+                filteredStaff.map((m) => {
                   const isSelf = (m._id || m.id) === user?.id;
                   return (
                     <tr key={m._id || m.id} className="hover:bg-[#F7F8FA]">
@@ -153,7 +167,7 @@ export const StaffTab: React.FC = () => {
                       </td>
                       <td className="py-3 px-4">
                         <span className="inline-flex px-2 py-0.5 rounded text-xs font-medium bg-[#F7F8FA] border border-[#DDE1E5]">
-                          {m.customRole?.name || m.role}
+                          {m.customRole?.name || roleLabel(m.role)}
                         </span>
                       </td>
                       <td className="py-3 px-4">
@@ -161,7 +175,7 @@ export const StaffTab: React.FC = () => {
                           className={`inline-flex px-2 py-0.5 rounded text-xs font-medium border ${
                             m.accountStatus === 'suspended'
                               ? 'bg-[#FEF2F2] text-[#DC2626] border-[#FECACA]'
-                              : 'bg-[#EBF3F0] text-[#124D40] border-[#D1E7E0]'
+                              : 'bg-[#EBF3F0] text-[#0B5D4B] border-[#D1E7E0]'
                           }`}
                         >
                           {m.accountStatus}
@@ -210,7 +224,7 @@ export const StaffTab: React.FC = () => {
                   <span className="text-[#667085]">({inv.email})</span>
                 </div>
                 <span className="px-2 py-0.5 rounded bg-[#F7F8FA] border border-[#DDE1E5]">
-                  {inv.role}
+                  {roleLabel(inv.role)}
                 </span>
               </div>
             ))}
@@ -232,7 +246,7 @@ export const StaffTab: React.FC = () => {
                   <span>{issuedToken}</span>
                   <button
                     onClick={() => navigator.clipboard?.writeText(issuedToken)}
-                    className="p-1 text-[#124D40]"
+                    className="p-1 text-[#0B5D4B]"
                     title="Copy token"
                   >
                     <Copy className="w-4 h-4" />
@@ -241,7 +255,7 @@ export const StaffTab: React.FC = () => {
                 <div className="flex justify-end">
                   <button
                     onClick={() => setInviteOpen(false)}
-                    className="h-9 px-3 bg-[#124D40] text-white text-xs font-medium rounded-md"
+                    className="h-9 px-3 bg-[#0B5D4B] text-white text-xs font-medium rounded-md"
                   >
                     Done
                   </button>
@@ -314,7 +328,7 @@ export const StaffTab: React.FC = () => {
                   </button>
                   <button
                     type="submit"
-                    className="h-9 px-3 bg-[#124D40] text-white text-xs font-medium rounded-md"
+                    className="h-9 px-3 bg-[#0B5D4B] text-white text-xs font-medium rounded-md"
                   >
                     Create invitation
                   </button>

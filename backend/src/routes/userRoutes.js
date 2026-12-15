@@ -13,6 +13,9 @@ router.put('/profile-image', authenticate, userController.updateProfileImage);
 router.put('/avatar', authenticate, userController.updateProfileImage);
 
 // Preferences Endpoints
+router.get('/travel-settings', authenticate, userController.getTravelSettings);
+router.put('/travel-settings', authenticate, userController.updateTravelSettings);
+router.post('/driver-documents', authenticate, userController.uploadDriverDocument);
 router.put('/preferences', authenticate, userController.updatePreferences);
 
 // Emergency Contacts Endpoints

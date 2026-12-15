@@ -44,6 +44,13 @@ class OtpService {
   async sendOtp(recipient, otpCode) {
     const isProd = process.env.NODE_ENV === 'production';
     const providerFailures = [];
+    // Test runs must never dispatch real SMS, even when local credentials exist.
+    if (!isProd && (process.env.NODE_ENV === 'test' || process.env.NODE_TEST_CONTEXT)) {
+      return { success: true, accepted: true, recipient, provider: 'test',
+        providerReference: null, retryable: false, devMode: true,
+        errorCode: null, message: 'Isolated test OTP accepted; no SMS sent' };
+    }
+
 
     // 1. In non-production only, display in local dev terminal for testing
     if (!isProd) {

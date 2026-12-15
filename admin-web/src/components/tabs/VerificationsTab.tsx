@@ -273,7 +273,7 @@ export const VerificationsTab: React.FC = () => {
         </div>
       ) : (
         <div className="bg-white rounded-2xl border border-surface-subtle shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto admin-table-scroll" role="region" aria-label="Scrollable records" tabIndex={0}>
             <table className="w-full text-left text-xs">
               <thead className="bg-surface text-textMuted font-bold uppercase tracking-wider border-b border-surface-subtle">
                 <tr>

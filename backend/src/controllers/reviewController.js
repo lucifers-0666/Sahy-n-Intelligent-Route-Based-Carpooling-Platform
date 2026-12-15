@@ -127,15 +127,14 @@ const getUserReviews = async (req, res, next) => {
       .sort({ createdAt: -1 })
       .populate('reviewer', 'name profileImage');
 
-    const user = await User.findById(userId).select('name rating');
 
     return res.status(200).json({
       success: true,
       data: {
         reviews,
         stats: {
-          average: user?.rating?.average ?? 5.0,
-          count: user?.rating?.count ?? reviews.length,
+          average: reviews.length ? Number((reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length).toFixed(1)) : 0,
+          count: reviews.length,
         },
       },
     });

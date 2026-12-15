@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { AdminStats } from '../../types/admin';
 import { StatCard } from '../StatCard';
 import { adminApi } from '../../services/api';
@@ -20,22 +20,42 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 }) => {
   const [days, setDays] = useState<7 | 30 | 90>(30);
   const [rangeStats, setRangeStats] = useState<AdminStats | null>(stats);
+  const [rangeError, setRangeError] = useState<string | null>(null);
+  const [lastRefreshed, setLastRefreshed] = useState<Date | null>(null);
   const [rangeLoading, setRangeLoading] = useState(false);
 
+  const rangeRequest = useRef(0);
   useEffect(() => {
-    setRangeStats(stats);
+    const request = ++rangeRequest.current;
+    if (days === 30) {
+      setRangeStats(stats);
+      if (stats) setLastRefreshed(new Date());
+      return;
+    }
+    setRangeLoading(true);
+    adminApi.getStats(days).then(data => {
+      if (request !== rangeRequest.current) return;
+      setRangeStats(data); setRangeError(null); setLastRefreshed(new Date());
+    }).catch(() => {
+      if (request === rangeRequest.current) setRangeError('Could not refresh the selected range. Previous results are still shown.');
+    }).finally(() => {
+      if (request === rangeRequest.current) setRangeLoading(false);
+    });
+    return () => { rangeRequest.current++; };
   }, [stats]);
 
   const handleRangeChange = async (nextDays: 7 | 30 | 90) => {
-    setDays(nextDays);
+    const request = ++rangeRequest.current;
     setRangeLoading(true);
+    setRangeError(null);
     try {
-      const data = await adminApi.getStats();
-      setRangeStats(data);
+      const data = await adminApi.getStats(nextDays);
+      if (request !== rangeRequest.current) return;
+      setRangeStats(data); setDays(nextDays); setLastRefreshed(new Date());
     } catch {
-      // Retain error state handled by parent
+      if (request === rangeRequest.current) setRangeError('Could not load the selected date range. The previous range is still shown.');
     } finally {
-      setRangeLoading(false);
+      if (request === rangeRequest.current) setRangeLoading(false);
     }
   };
 
@@ -71,6 +91,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         <div className="flex items-center gap-2">
           <select
             value={days}
+            disabled={isBusy}
             onChange={(e) => handleRangeChange(Number(e.target.value) as 7 | 30 | 90)}
             aria-label="Date range"
             className="h-9 px-3 text-[13px] font-medium bg-white border border-[#DDE1E5] rounded-md text-[#18232B] focus:border-[#124D40] focus:outline-none"
@@ -82,9 +103,10 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         </div>
       </div>
 
-      {error && (
+      {lastRefreshed && <p className="text-xs text-[#667085]">Last successful refresh: {lastRefreshed.toLocaleTimeString()}</p>}
+      {(error || rangeError) && (
         <div className="p-3 bg-[#FEF2F2] border border-[#FECACA] rounded-md text-xs text-[#991B1B]">
-          {error}
+          {error || rangeError}
         </div>
       )}
 
@@ -196,7 +218,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           </button>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto admin-table-scroll" role="region" aria-label="Scrollable records" tabIndex={0}>
           <table className="w-full text-left border-collapse">
             <thead>
               <tr className="border-b border-[#DDE1E5] bg-[#F7F8FA] text-[11px] font-semibold uppercase tracking-wider text-[#667085]">

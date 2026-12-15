@@ -199,7 +199,7 @@ export const AuditLogsTab: React.FC = () => {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto admin-table-scroll" role="region" aria-label="Scrollable records" tabIndex={0}>
             <table className="w-full">
               <thead className="bg-surface border-b border-surface-subtle">
                 <tr>

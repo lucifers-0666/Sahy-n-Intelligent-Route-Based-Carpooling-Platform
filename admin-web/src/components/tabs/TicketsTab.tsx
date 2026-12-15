@@ -1,3 +1,4 @@
+import { notifyError } from '../FeedbackHost';
 import React, { useState, useEffect } from 'react';
 import { SupportTicketItem } from '../../types/admin';
 import { adminApi } from '../../services/api';
@@ -82,7 +83,7 @@ export const TicketsTab: React.FC = () => {
       setReplyMessage('');
       fetchTickets();
     } catch (err: any) {
-      alert(err.message || 'Failed to dispatch reply');
+      notifyError(err.message || 'Failed to dispatch reply');
     } finally {
       setReplySubmitting(false);
     }
@@ -99,7 +100,7 @@ export const TicketsTab: React.FC = () => {
       setSelectedTicket(updated);
       fetchTickets();
     } catch (err: any) {
-      alert(err.message || 'Failed to change ticket status');
+      notifyError(err.message || 'Failed to change ticket status');
     } finally {
       setStatusUpdating(false);
     }
@@ -271,7 +272,7 @@ export const TicketsTab: React.FC = () => {
         </div>
       ) : (
         <div className="card p-0 overflow-hidden">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto admin-table-scroll" role="region" aria-label="Scrollable records" tabIndex={0}>
             <table className="w-full text-left text-xs">
               <thead className="bg-forest-light border-b border-border text-textMuted uppercase font-semibold text-[10px] tracking-wider">
                 <tr>

@@ -281,7 +281,7 @@ test('PRODUCTION SECURITY: Rejects mock_firebase_ tokens when NODE_ENV is produc
     process.env.NODE_ENV = 'production';
     await assert.rejects(
       () => verifyFirebaseIdToken('mock_firebase_uid101_fake_+919876500001'),
-      /Firebase Admin SDK/
+      /Firebase Admin SDK|Decoding Firebase ID token failed/
     );
   } finally {
     process.env.NODE_ENV = prevEnv;

@@ -1,3 +1,4 @@
+import { notifyError } from '../FeedbackHost';
 import React, { useState, useEffect } from 'react';
 import { FraudUser, UserAppeal } from '../../types/admin';
 import { adminApi } from '../../services/api';
@@ -92,7 +93,7 @@ export const FraudCenterTab: React.FC = () => {
       fetchFraudData();
       setTimeout(() => setAppealFeedback(null), 3500);
     } catch (err: any) {
-      alert(`Appeal review failed: ${err.message}`);
+      notifyError(`Appeal review failed: ${err.message}`);
     } finally {
       setAppealSubmitting(false);
     }
@@ -230,7 +231,7 @@ export const FraudCenterTab: React.FC = () => {
           />
         ) : (
           <div className="card p-0 overflow-hidden shadow-xs">
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto admin-table-scroll" role="region" aria-label="Scrollable records" tabIndex={0}>
               <table className="w-full text-left text-xs">
                 <thead className="bg-surface/60 text-textMuted font-bold uppercase tracking-wider text-[11px] border-b border-surface-subtle">
                   <tr>
@@ -301,7 +302,7 @@ export const FraudCenterTab: React.FC = () => {
         />
       ) : (
         <div className="card p-0 overflow-hidden shadow-xs">
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto admin-table-scroll" role="region" aria-label="Scrollable records" tabIndex={0}>
             <table className="w-full text-left text-xs">
               <thead className="bg-surface/60 text-textMuted font-bold uppercase tracking-wider text-[11px] border-b border-surface-subtle">
                 <tr>

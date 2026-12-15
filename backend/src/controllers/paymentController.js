@@ -777,7 +777,7 @@ exports.getMyTransactions = async (req, res) => {
       PaymentTransaction.aggregate([
         {
           $match: {
-            $or: [{ passengerId: userId }, { driverId: userId }],
+            ...(type === 'received' ? { driverId: userId } : type === 'paid' ? { passengerId: userId } : { $or: [{ passengerId: userId }, { driverId: userId }] }),
             status: { $in: ['escrow_held', 'settled_to_driver'] },
           },
         },
@@ -817,4 +817,16 @@ exports.getMyTransactions = async (req, res) => {
       message: error.message || 'Failed to retrieve transactions ledger',
     });
   }
+};
+
+
+// Read-only authoritative checkout preview; no order or transfer is created.
+exports.getCheckoutQuote = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.bookingId)) return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    const booking = await Booking.findById(req.params.bookingId).populate('ride');
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+    if (String(booking.passenger) !== String(req.user._id)) return res.status(403).json({ success: false, message: 'Booking access denied' });
+    return res.json({ success: true, breakdown: calculateBookingCheckoutBreakdown({ booking, ride: booking.ride }), paymentMode: getPaymentMode() });
+  } catch (_) { return res.status(500).json({ success: false, message: 'Checkout preview unavailable' }); }
 };

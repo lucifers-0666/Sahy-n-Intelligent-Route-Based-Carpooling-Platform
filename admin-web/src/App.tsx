@@ -1,4 +1,5 @@
 import React from 'react';
+import { BrandMark } from './components/BrandMark';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LoginScreen } from './screens/LoginScreen';
 import { DashboardScreen } from './screens/DashboardScreen';
@@ -9,11 +10,9 @@ const RootApp: React.FC = () => {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-surface flex flex-col items-center justify-center p-4">
-        <div className="w-12 h-12 rounded-2xl bg-forest text-white font-extrabold text-xl flex items-center justify-center animate-pulse">
-          S
-        </div>
+        <BrandMark className="w-12 h-12 motion-safe:animate-pulse" />
         <p className="text-xs font-bold text-textMuted mt-3 tracking-wider uppercase">
-          Initializing Sahyān Admin OS...
+          Loading Sahyān administration…
         </p>
       </div>
     );

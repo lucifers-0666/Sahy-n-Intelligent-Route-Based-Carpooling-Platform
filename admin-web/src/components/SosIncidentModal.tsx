@@ -1,3 +1,4 @@
+import { notifyError } from './FeedbackHost';
 import React, { useState, useEffect } from 'react';
 import { SosIncident } from '../types/admin';
 import { UnmaskModal } from './UnmaskModal';
@@ -91,10 +92,10 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
   const handlePoliceSubmit = async () => {
     setActionLoading(true);
     try {
-      await onLogPoliceCall(incident.incidentId, policeNotes || '112 Police Emergency Dispatched from Admin Operations Command.');
+      await onLogPoliceCall(incident.incidentId, policeNotes || 'Administrator recorded an emergency-service contact attempt. No automatic dispatch is performed.');
       setPoliceCallLogged(true);
     } catch (err: any) {
-      alert(`Failed to log police dispatch: ${err.message}`);
+      notifyError(`Failed to log police dispatch: ${err.message}`);
     } finally {
       setActionLoading(false);
     }
@@ -106,7 +107,7 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
       await onResolveIncident(incident.incidentId, 'Resolved by safety officer on duty.');
       onClose();
     } catch (err: any) {
-      alert(`Failed to resolve incident: ${err.message}`);
+      notifyError(`Failed to resolve incident: ${err.message}`);
     } finally {
       setActionLoading(false);
     }
@@ -117,6 +118,7 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
     setUnmaskOpen(true);
   };
 
+  const hasLocation = typeof incident.location?.latitude === 'number' && Number.isFinite(incident.location.latitude) && typeof incident.location?.longitude === 'number' && Number.isFinite(incident.location.longitude);
   const passengerPhone = unmaskedValues[`passenger_${incident.passenger.id}`] || incident.passenger.phone;
 
   return (
@@ -163,7 +165,7 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
                     <span>Real-Time Highway Corridor Telematics</span>
                   </div>
                   <span className="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-[11px] font-bold">
-                    GPS Fix: ±5m Live
+                    {hasLocation ? 'Reported location' : 'Location unavailable'}
                   </span>
                 </div>
 
@@ -176,24 +178,22 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
                   <div className="relative z-10 flex items-center justify-between text-xs font-semibold text-stone-300">
                     <div className="flex items-center space-x-1.5">
                       <div className="w-3 h-3 rounded-full bg-emerald-400 ring-4 ring-emerald-500/20" />
-                      <span>{incident.ride?.origin?.name || 'Ahmedabad ISBT'}</span>
+                      <span>{incident.ride?.origin?.name || 'Origin unavailable'}</span>
                     </div>
                     <div className="flex items-center space-x-1.5">
-                      <span>{incident.ride?.destination?.name || 'Gandhinagar InfoCity'}</span>
+                      <span>{incident.ride?.destination?.name || 'Destination unavailable'}</span>
                       <div className="w-3 h-3 rounded-full bg-rose-400 ring-4 ring-rose-500/20" />
                     </div>
                   </div>
 
                   {/* Center Trajectory Stream */}
                   <div className="relative z-10 my-auto py-2">
-                    <div className="w-full bg-stone-800 h-2 rounded-full relative overflow-hidden">
-                      <div className="bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500 h-full w-2/3" />
-                    </div>
+                    <p className="text-[11px] text-stone-400">Route context only. Live vehicle position is unavailable in this view.</p>
                     <div className="flex justify-between items-center text-[11px] text-stone-400 mt-2">
                       <span className="text-emerald-400 font-bold">Trip Origin</span>
                       <span className="text-amber-300 font-bold flex items-center space-x-1">
                         <MapPin className="w-3 h-3 inline text-amber-400" />
-                        <span>Distress Point: {incident.location.address}</span>
+                        <span>Distress Point: {incident.location?.address || 'Address unavailable'}</span>
                       </span>
                       <span className="text-rose-400 font-bold">Destination</span>
                     </div>
@@ -201,9 +201,9 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
 
                   {/* Coordinates Footnote */}
                   <div className="relative z-10 flex items-center justify-between text-[11px] text-stone-500 pt-1 border-t border-stone-800/80">
-                    <span>Lat: {incident.location.latitude.toFixed(5)}</span>
-                    <span>Lng: {incident.location.longitude.toFixed(5)}</span>
-                    <a
+                    <span>Lat: {hasLocation ? incident.location.latitude!.toFixed(5) : 'Unknown'}</span>
+                    <span>Lng: {hasLocation ? incident.location.longitude!.toFixed(5) : 'Unknown'}</span>
+                    {hasLocation && <a
                       href={`https://www.openstreetmap.org/?mlat=${incident.location.latitude}&mlon=${incident.location.longitude}#map=16/${incident.location.latitude}/${incident.location.longitude}`}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -211,7 +211,7 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
                     >
                       <span>Open OSM Map</span>
                       <ExternalLink className="w-3 h-3" />
-                    </a>
+                    </a>}
                   </div>
                 </div>
 
@@ -219,7 +219,7 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
                 <div className="mt-3 bg-rose-950/40 border border-rose-900/60 rounded-xl p-3 flex items-start space-x-2.5">
                   <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                   <p className="text-xs text-rose-200 leading-relaxed font-medium">
-                    Passenger triggered in-ride distress button. Automatic vehicle telemetry lock engaged.
+                    An app emergency alert was submitted. No emergency call, dispatch, or vehicle lock is performed automatically.
                   </p>
                 </div>
               </div>
@@ -233,19 +233,19 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
                   <div className="p-3 rounded-xl bg-stone-900/80 border border-stone-800">
                     <span className="text-stone-400 block text-[11px]">Designated Driver</span>
                     <span className="font-bold text-stone-100 text-sm mt-0.5 block">
-                      {incident.driver?.name || 'Verified Driver'}
+                      {incident.driver?.name || 'Driver details unavailable'}
                     </span>
                     <span className="text-stone-400 text-[11px]">
-                      {incident.driver?.phone || '+91 98****0941'}
+                      {incident.driver?.phone || 'Phone unavailable'}
                     </span>
                   </div>
                   <div className="p-3 rounded-xl bg-stone-900/80 border border-stone-800">
                     <span className="text-stone-400 block text-[11px]">Corridor Journey Status</span>
                     <span className="font-bold text-rose-400 text-sm mt-0.5 block uppercase">
-                      Distress / Active
+                      {incident.ride?.status || 'Journey status unavailable'}
                     </span>
                     <span className="text-stone-400 text-[11px]">
-                      Ride ID: {incident.ride?.id?.slice(-8) || 'GJ-CORRIDOR-01'}
+                      Ride ID: {incident.ride?.id?.slice(-8) || 'Unavailable'}
                     </span>
                   </div>
                 </div>
@@ -272,7 +272,7 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
                     </div>
                     <div>
                       <h4 className="text-sm font-extrabold text-stone-100">{incident.passenger.name}</h4>
-                      <p className="text-xs text-stone-400">{incident.passenger.email || 'Verified Commuter'}</p>
+                      <p className="text-xs text-stone-400">{incident.passenger.email || 'Email unavailable'}</p>
                     </div>
                   </div>
 
@@ -366,7 +366,7 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
               {/* 1-Click Police Call (112) Dispatch Action */}
               <div className="bg-stone-800/80 rounded-2xl p-4 sm:p-5 border border-stone-700/60 space-y-3">
                 <span className="text-xs font-bold text-stone-400 uppercase tracking-wider block">
-                  Emergency Authority Dispatch
+                  Emergency service contact log
                 </span>
 
                 <div>
@@ -374,7 +374,7 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
                     rows={2}
                     value={policeNotes}
                     onChange={(e) => setPoliceNotes(e.target.value)}
-                    placeholder="Police dispatch notes (e.g. PCR Van #14 routed to Highway Toll KM 38)..."
+                    placeholder="Record who you contacted and the actual response..."
                     className="w-full px-3 py-2 rounded-xl bg-stone-950 border border-stone-700 text-xs text-stone-200 placeholder-stone-500 focus:outline-none focus:ring-1 focus:ring-rose-500 resize-none"
                   />
                 </div>
@@ -391,12 +391,12 @@ export const SosIncidentModal: React.FC<SosIncidentModalProps> = ({
                   {policeCallLogged ? (
                     <>
                       <CheckCircle className="w-4 h-4" />
-                      <span>Police Call (112) Logged & Dispatched</span>
+                      <span>Contact attempt recorded</span>
                     </>
                   ) : (
                     <>
                       <PhoneCall className="w-4 h-4" />
-                      <span>Log Police Call (112) Dispatch</span>
+                      <span>Record contact attempt</span>
                     </>
                   )}
                 </button>

@@ -32,6 +32,11 @@ const reportSchema = new mongoose.Schema(
       default: null,
       index: true,
     },
+    location: {
+      latitude: { type: Number, default: null },
+      longitude: { type: Number, default: null },
+      address: { type: String, default: '' },
+    },
     evidence: [
       {
         url: { type: String, trim: true },
@@ -51,6 +56,7 @@ const reportSchema = new mongoose.Schema(
         'booking_dispute',
         'no_show',
         'other',
+        'sos_trigger',
       ],
       required: [true, 'Report type is required'],
       index: true,

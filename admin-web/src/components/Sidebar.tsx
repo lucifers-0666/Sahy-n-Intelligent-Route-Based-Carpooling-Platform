@@ -21,8 +21,11 @@ import {
   UserCircle,
   LogOut,
   ChevronDown,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
 } from 'lucide-react';
+import { BrandMark } from './BrandMark';
 import { isTabAuthorized } from '../utils/rbac';
 
 export type TabKey =
@@ -89,6 +92,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
   badges = {},
 }) => {
+  const [compact, setCompact] = useState(false);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
 
   const groups: NavGroup[] = [
@@ -145,16 +149,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   };
 
   const navContent = (
-    <div className="flex flex-col h-full bg-white border-r border-[#DDE1E5] w-64 select-none">
+    <div className="sidebar-content flex flex-col h-full bg-white border-r border-[#DDE1E5] w-64 select-none">
       {/* Brand */}
       <div className="h-14 px-4 flex items-center justify-between border-b border-[#DDE1E5] shrink-0">
         <div className="flex items-center gap-2.5">
-          <img
-            src="/favicon.svg"
-            alt="Sahyān logo"
-            className="w-7 h-7 rounded-md shrink-0"
-          />
-          <div>
+          <BrandMark className="w-7 h-7" />
+          <div className="sidebar-label">
             <div className="text-sm font-semibold text-[#18232B] leading-tight">Sahyān</div>
             <div className="text-[11px] text-[#667085] uppercase tracking-wider leading-tight">
               Administration
@@ -177,14 +177,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
         {isTabAuthorized('overview', userRole, effectivePermissions) && (
           <button
             onClick={() => handleSelect('overview')}
+            title="Overview" aria-current={activeTab === 'overview' ? 'page' : undefined}
             className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors ${
               activeTab === 'overview'
-                ? 'bg-[#EBF3F0] text-[#124D40] font-semibold'
+                ? 'bg-[#EBF3F0] text-[#0B5D4B] font-semibold'
                 : 'text-[#18232B] hover:bg-[#F7F8FA]'
             }`}
           >
             <LayoutGrid className="w-4 h-4 shrink-0" />
-            <span>Overview</span>
+            <span className="sidebar-label">Overview</span>
           </button>
         )}
 
@@ -199,9 +200,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div key={group.id} className="space-y-1">
               <button
                 onClick={() => toggleGroup(group.id)}
-                className="w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#667085] hover:text-[#18232B]"
+                aria-expanded={!isCollapsed}
+                title={group.label}
+                className="sidebar-group-label w-full flex items-center justify-between px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#667085] hover:text-[#18232B]"
               >
-                <span>{group.label}</span>
+                <span className="sidebar-label">{group.label}</span>
                 <ChevronDown
                   className={`w-3.5 h-3.5 transition-transform ${isCollapsed ? '-rotate-90' : ''}`}
                 />
@@ -216,15 +219,18 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       <button
                         key={item.key}
                         onClick={() => handleSelect(item.key)}
+                        title={item.label}
+                        aria-label={item.label}
+                        aria-current={active ? 'page' : undefined}
                         className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-[13px] transition-colors ${
                           active
-                            ? 'bg-[#EBF3F0] text-[#124D40] font-semibold'
+                            ? 'bg-[#EBF3F0] text-[#0B5D4B] font-semibold'
                             : 'text-[#18232B] hover:bg-[#F7F8FA] font-medium'
                         }`}
                       >
                         <span className="flex items-center gap-2.5 truncate">
-                          <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#124D40]' : 'text-[#667085]'}`} />
-                          <span className="truncate">{item.label}</span>
+                          <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-[#0B5D4B]' : 'text-[#667085]'}`} />
+                          <span className="sidebar-label truncate">{item.label}</span>
                         </span>
                         {typeof item.badge === 'number' && item.badge > 0 && (
                           <span className="ml-2 px-1.5 py-0.5 text-[11px] font-medium rounded bg-[#F7F8FA] border border-[#DDE1E5] text-[#18232B] tabular-nums">
@@ -241,18 +247,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
         })}
       </div>
 
+      <button onClick={() => setCompact(value => !value)} className="hidden lg:flex items-center gap-2 mx-3 mb-2 px-2.5 py-2 rounded-md text-xs text-[#667085] hover:bg-[#F2F7F4]" aria-label={compact ? 'Expand navigation' : 'Collapse navigation'} aria-expanded={!compact}>
+        {compact ? <PanelLeftOpen className="w-4 h-4 shrink-0" /> : <PanelLeftClose className="w-4 h-4 shrink-0" />}<span className="sidebar-label">Collapse navigation</span>
+      </button>
       {/* Bottom Account Section */}
       <div className="p-3 border-t border-[#DDE1E5] space-y-1 shrink-0">
         <button
           onClick={() => handleSelect('profile')}
           className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-md text-left transition-colors ${
             activeTab === 'profile'
-              ? 'bg-[#EBF3F0] text-[#124D40]'
+              ? 'bg-[#EBF3F0] text-[#0B5D4B]'
               : 'hover:bg-[#F7F8FA] text-[#18232B]'
           }`}
         >
           <UserCircle className="w-5 h-5 text-[#667085] shrink-0" />
-          <div className="min-w-0 flex-1">
+          <div className="sidebar-label min-w-0 flex-1">
             <div className="text-[13px] font-medium truncate">{userName || 'My profile'}</div>
             <div className="text-[11px] text-[#667085] truncate">
               {userEmail || 'Account & security'}
@@ -264,7 +273,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] font-medium text-[#667085] hover:text-[#DC2626] hover:bg-[#FEF2F2] transition-colors"
         >
           <LogOut className="w-4 h-4 shrink-0" />
-          <span>Sign out</span>
+          <span className="sidebar-label">Sign out</span>
         </button>
       </div>
     </div>
@@ -272,7 +281,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      <aside className="hidden lg:block shrink-0">{navContent}</aside>
+      <aside className={`hidden lg:block shrink-0 ${compact ? 'sidebar-collapsed' : ''}`}>{navContent}</aside>
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div className="fixed inset-0 bg-black/30" onClick={onCloseMobile} />

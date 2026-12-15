@@ -55,7 +55,7 @@ const profileImageJsonParser = express.json({
 });
 
 app.use((req, res, next) => {
-  if (req.path.includes('/users/profile')) {
+  if (req.path.includes('/users/profile') || req.path.includes('/users/driver-documents')) {
     return profileImageJsonParser(req, res, next);
   }
   return defaultJsonParser(req, res, next);

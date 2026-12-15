@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Menu, RefreshCw, ShieldAlert } from 'lucide-react';
+import { Search, Menu, RefreshCw, ShieldAlert, X } from 'lucide-react';
 import { adminApi } from '../services/api';
+import { isTabAuthorized } from '../utils/rbac';
 import { TabKey } from './Sidebar';
 
 interface HeaderProps {
-  user: { name: string; email: string; role: string; roleLabel?: string } | null;
+  user: { name: string; email: string; role: string; roleLabel?: string; effectivePermissions?: string[] } | null;
   dbConnected: boolean | null;
   onRefresh: () => void;
   refreshing: boolean;
@@ -28,6 +29,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<{ users: any[]; rides: any[]; tickets: any[] } | null>(null);
+  const [searchError, setSearchError] = useState<string | null>(null);
   const [searching, setSearching] = useState(false);
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -44,26 +46,28 @@ export const Header: React.FC<HeaderProps> = ({
 
   useEffect(() => {
     const trimmed = query.trim();
+    let cancelled = false;
     if (trimmed.length < 2) {
-      setResults(null);
+      setResults(null); setOpen(false); setSearching(false); setSearchError(null);
       return;
     }
-
+    setSearching(true); setOpen(true); setResults(null); setSearchError(null);
     const timer = setTimeout(async () => {
-      setSearching(true);
       try {
         const res = await adminApi.globalSearch(trimmed);
-        setResults(res);
-        setOpen(true);
+        if (!cancelled) setResults({
+          users: isTabAuthorized('users', user?.role, user?.effectivePermissions) ? res.users : [],
+          rides: isTabAuthorized('rides', user?.role, user?.effectivePermissions) ? res.rides : [],
+          tickets: isTabAuthorized('tickets', user?.role, user?.effectivePermissions) ? res.tickets : [],
+        });
       } catch {
-        setResults(null);
+        if (!cancelled) setSearchError('Search is unavailable. Edit your query to try again.');
       } finally {
-        setSearching(false);
+        if (!cancelled) setSearching(false);
       }
     }, 280);
-
-    return () => clearTimeout(timer);
-  }, [query]);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [query, user?.role, user?.effectivePermissions]);
 
   const initials = (user?.name || 'A').trim().charAt(0).toUpperCase();
 
@@ -85,25 +89,31 @@ export const Header: React.FC<HeaderProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            onFocus={() => results && setOpen(true)}
-            placeholder="Search anything..."
+            onFocus={() => query.trim().length >= 2 && setOpen(true)}
+            onKeyDown={event => { if (event.key === 'Escape') setOpen(false); }}
+            autoComplete="off"
+            aria-expanded={open}
+            aria-controls="admin-search-results"
+            placeholder="Search users, rides, support…"
             aria-label="Global search"
-            className="w-full h-9 pl-9 pr-3 text-[13px] bg-[#F7F8FA] border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#667085] focus:bg-white focus:border-[#124D40] focus:outline-none"
+            className="w-full h-9 pl-9 pr-9 text-[13px] bg-[#F7F8FA] border border-[#DDE1E5] rounded-md text-[#18232B] placeholder-[#667085] focus:bg-white focus:border-[#0B5D4B] focus:outline-none"
           />
 
-          {open && results && (
-            <div className="absolute left-0 right-0 mt-1.5 bg-white border border-[#DDE1E5] rounded-lg shadow-lg z-40 max-h-80 overflow-y-auto divide-y divide-[#DDE1E5]">
+          {query && <button onClick={() => setQuery('')} aria-label="Clear search" className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[#667085]"><X className="w-4 h-4" /></button>}
+          {open && (searching || searchError || results) && (
+            <div id="admin-search-results" role="region" aria-label="Search results" className="absolute left-0 right-0 mt-1.5 bg-white border border-[#DDE1E5] rounded-lg shadow-lg z-40 max-h-80 overflow-y-auto divide-y divide-[#DDE1E5]">
               {searching && (
                 <div className="px-3 py-2.5 text-xs text-[#667085]">Searching...</div>
               )}
-              {!searching &&
+              {searchError && <p role="status" className="px-3 py-3 text-xs text-[#667085]">{searchError}</p>}
+              {!searching && results &&
                 results.users.length === 0 &&
                 results.rides.length === 0 &&
                 results.tickets.length === 0 && (
                   <div className="px-3 py-3 text-xs text-[#667085]">No matching records found.</div>
                 )}
 
-              {results.users.length > 0 && (
+              {results && results.users.length > 0 && (
                 <div className="p-2">
                   <div className="px-2 py-1 text-[11px] font-semibold uppercase text-[#667085]">
                     Users
@@ -124,7 +134,7 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               )}
 
-              {results.rides.length > 0 && (
+              {results && results.rides.length > 0 && (
                 <div className="p-2">
                   <div className="px-2 py-1 text-[11px] font-semibold uppercase text-[#667085]">
                     Rides
@@ -147,7 +157,7 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               )}
 
-              {results.tickets.length > 0 && (
+              {results && results.tickets.length > 0 && (
                 <div className="p-2">
                   <div className="px-2 py-1 text-[11px] font-semibold uppercase text-[#667085]">
                     Support Tickets
@@ -220,7 +230,7 @@ export const Header: React.FC<HeaderProps> = ({
 
         <button
           onClick={() => onNavigateTab('profile')}
-          className="w-8 h-8 rounded-full bg-[#124D40] text-white text-xs font-semibold flex items-center justify-center hover:bg-[#0E3D32]"
+          className="w-8 h-8 rounded-full bg-[#0B5D4B] text-white text-xs font-semibold flex items-center justify-center hover:bg-[#084C3A]"
           title={`${user?.name || 'Admin'} (${user?.roleLabel || user?.role || ''})`}
           aria-label="Open administrator profile"
         >
