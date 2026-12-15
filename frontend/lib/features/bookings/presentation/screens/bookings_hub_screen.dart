@@ -1438,11 +1438,11 @@ class DigitalBoardingPass extends StatelessWidget {
                                 children: [
                                   Text(
                                     driverName,
-                                    style: const TextStyle(
+                                    style: TextStyle(
                                       fontFamily: 'Plus Jakarta Sans',
                                       fontSize: 14.5,
                                       fontWeight: FontWeight.w800,
-                                      color: BookingsHubColors.textPrimary,
+                                      color: tokens.ink,
                                     ),
                                   ),
                                   if (booking.ride?.isDriverVerified == true)
@@ -1479,10 +1479,10 @@ class DigitalBoardingPass extends StatelessWidget {
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: BookingsHubColors.inputBg,
+                        color: tokens.surfaceHigh,
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: BookingsHubColors.border,
+                          color: tokens.border,
                           width: 0.8,
                         ),
                       ),
@@ -1496,11 +1496,11 @@ class DigitalBoardingPass extends StatelessWidget {
                               children: [
                                 Text(
                                   departureTime,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Plus Jakarta Sans',
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
-                                    color: BookingsHubColors.textPrimary,
+                                    color: tokens.ink,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -1508,11 +1508,11 @@ class DigitalBoardingPass extends StatelessWidget {
                                   pickupName,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Plus Jakarta Sans',
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: BookingsHubColors.textMuted,
+                                    color: tokens.muted,
                                     height: 1.25,
                                   ),
                                 ),
@@ -1580,11 +1580,11 @@ class DigitalBoardingPass extends StatelessWidget {
                               children: [
                                 Text(
                                   arrivalTime,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Plus Jakarta Sans',
                                     fontSize: 14,
                                     fontWeight: FontWeight.w800,
-                                    color: BookingsHubColors.textPrimary,
+                                    color: tokens.ink,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -1593,11 +1593,11 @@ class DigitalBoardingPass extends StatelessWidget {
                                   textAlign: TextAlign.right,
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'Plus Jakarta Sans',
                                     fontSize: 11,
                                     fontWeight: FontWeight.w600,
-                                    color: BookingsHubColors.textMuted,
+                                    color: tokens.muted,
                                     height: 1.25,
                                   ),
                                 ),
