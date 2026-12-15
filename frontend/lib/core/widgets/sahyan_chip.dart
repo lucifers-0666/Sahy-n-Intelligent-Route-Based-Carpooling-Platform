@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_radii.dart';
 import '../../app/theme/app_spacing.dart';
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/app_typography.dart';
 
 /// Standardized Sahyān Chip for tags, filters, and selection states.
@@ -25,15 +25,13 @@ class SahyanChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveBg = isSelected
-        ? (activeColor ?? AppColors.primaryForest)
-        : AppColors.white;
-    final effectiveTextColor = isSelected
-        ? (activeTextColor ?? AppColors.white)
-        : AppColors.textPrimary;
-    final effectiveBorderColor = isSelected
-        ? (activeColor ?? AppColors.primaryForest)
-        : AppColors.border;
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final selectedBg = activeColor ?? (isDark ? tokens.mint : tokens.brand);
+    final selectedFg = activeTextColor ?? (isDark ? AppColors.ink : AppColors.white);
+    final effectiveBg = isSelected ? selectedBg : tokens.card;
+    final effectiveTextColor = isSelected ? selectedFg : tokens.ink;
+    final effectiveBorderColor = isSelected ? selectedBg : tokens.border;
 
     return Material(
       color: effectiveBg,

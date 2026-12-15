@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/widgets/design_system.dart';
 import '../../../bookings/domain/booking_model.dart';
+import '../widgets/journey_actions.dart';
+import '../../../auth/presentation/auth_provider.dart';
 import '../../../bookings/presentation/bookings_provider.dart';
 
 class ActiveJourneyScreen extends ConsumerWidget {
@@ -39,7 +41,7 @@ class ActiveJourneyScreen extends ConsumerWidget {
         appBar: const SahyanAppBar(title: 'Your Journey', showBackButton: true),
         body: Center(
           child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
+            padding: const EdgeInsets.all(AppSpacing.md),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -70,6 +72,9 @@ class ActiveJourneyScreen extends ConsumerWidget {
 
     final activeBooking = booking!;
     final ride = activeBooking.ride;
+    final canShowPin =
+        activeBooking.hasBoardingPin &&
+        ref.watch(authProvider).user?.id == activeBooking.passengerId;
     final driverName = ride?.driverName ?? 'Driver';
     final vehicle = ride?.vehicle;
     final originName = activeBooking.pickup.name.isNotEmpty
@@ -83,7 +88,7 @@ class ActiveJourneyScreen extends ConsumerWidget {
       backgroundColor: AppColors.warmBackground,
       appBar: SahyanAppBar(
         title: 'Active Journey',
-        subtitle: 'Confirmed Carpool Ride',
+        subtitle: activeBooking.statusDisplayName,
         showBackButton: true,
         actions: [
           IconButton(
@@ -93,7 +98,7 @@ class ActiveJourneyScreen extends ConsumerWidget {
               size: 22,
             ),
             tooltip: 'Safety',
-            onPressed: () => context.push('/trip-safety'),
+            onPressed: () => context.push('/trip-safety', extra: activeBooking),
           ),
         ],
       ),
@@ -106,7 +111,7 @@ class ActiveJourneyScreen extends ConsumerWidget {
               // Status & Boarding PIN Card
               SahyanCard(
                 backgroundColor: AppColors.deepForest,
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -135,7 +140,11 @@ class ActiveJourneyScreen extends ConsumerWidget {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                'BOARDING ACTIVE',
+                                activeBooking.boardedAt != null
+                                    ? 'BOARDED'
+                                    : activeBooking.hasBoardingPin
+                                    ? 'READY TO BOARD'
+                                    : 'BOOKING STATUS',
                                 style: AppTypography.caption.copyWith(
                                   color: AppColors.primaryForest,
                                   fontWeight: FontWeight.w700,
@@ -168,13 +177,13 @@ class ActiveJourneyScreen extends ConsumerWidget {
                     Text(
                       activeBooking.isPaid
                           ? 'Share your boarding verification PIN with the driver.'
-                          : 'Deposit ride contribution into secure escrow to unlock your boarding pass.',
+                          : 'Review sandbox checkout to unlock your boarding pass. Sandbox payments do not transfer real money.',
                       style: AppTypography.bodySmall.copyWith(
                         color: Colors.white70,
                       ),
                     ),
                     const SizedBox(height: AppSpacing.md),
-                    if (activeBooking.isPaid) ...[
+                    if (canShowPin) ...[
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: AppSpacing.md,
@@ -188,8 +197,10 @@ class ActiveJourneyScreen extends ConsumerWidget {
                             width: 0.8,
                           ),
                         ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        child: Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -219,8 +230,8 @@ class ActiveJourneyScreen extends ConsumerWidget {
                                   style: AppTypography.screenTitle.copyWith(
                                     color: AppColors.softForest,
                                     fontWeight: FontWeight.w800,
-                                    letterSpacing: 4.0,
-                                    fontSize: 22,
+                                    letterSpacing: 1.0,
+                                    fontSize: 18,
                                   ),
                                 ),
                                 const SizedBox(width: 8),
@@ -254,10 +265,14 @@ class ActiveJourneyScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
+                    ] else if (activeBooking.isPaid) ...[
+                      const Text(
+                        'Boarding PIN unavailable. Refresh your booking or contact support.',
+                        style: TextStyle(color: Colors.white),
+                      ),
                     ] else ...[
                       SahyanButton(
-                        text:
-                            'Pay ₹${(activeBooking.totalContribution + 60).toStringAsFixed(0)} (Escrow Sandbox)',
+                        text: 'Review payment (sandbox)',
                         icon: Icons.lock_outline_rounded,
                         variant: SahyanButtonVariant.secondary,
                         isFullWidth: true,
@@ -390,11 +405,12 @@ class ActiveJourneyScreen extends ConsumerWidget {
                                     ),
                                   ),
                                   const SizedBox(width: 4),
-                                  const Icon(
-                                    Icons.verified_rounded,
-                                    color: AppColors.mutedBrass,
-                                    size: 16,
-                                  ),
+                                  if (ride?.isDriverVerified == true)
+                                    const Icon(
+                                      Icons.verified_rounded,
+                                      color: AppColors.mutedBrass,
+                                      size: 16,
+                                    ),
                                 ],
                               ),
                               const SizedBox(height: 2),
@@ -421,14 +437,7 @@ class ActiveJourneyScreen extends ConsumerWidget {
                             text: 'Call Driver',
                             icon: Icons.phone_outlined,
                             variant: SahyanButtonVariant.outline,
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Contacting driver...'),
-                                  backgroundColor: AppColors.deepForest,
-                                ),
-                              );
-                            },
+                            onPressed: () => callJourneyPartner(context, ref, activeBooking),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
@@ -452,7 +461,7 @@ class ActiveJourneyScreen extends ConsumerWidget {
                 text: 'Open Live Route Map',
                 icon: Icons.map_outlined,
                 isFullWidth: true,
-                onPressed: () => context.push('/live-tracking'),
+                onPressed: () => context.push('/live-tracking', extra: activeBooking),
               ),
               const SizedBox(height: AppSpacing.sm),
               SahyanButton(
@@ -460,7 +469,7 @@ class ActiveJourneyScreen extends ConsumerWidget {
                 icon: Icons.health_and_safety_outlined,
                 variant: SahyanButtonVariant.secondary,
                 isFullWidth: true,
-                onPressed: () => context.push('/trip-safety'),
+                onPressed: () => context.push('/trip-safety', extra: activeBooking),
               ),
               const SizedBox(height: AppSpacing.sm),
               SahyanButton(

@@ -1,9 +1,12 @@
+import '../../../../shared/models/user_model.dart';
+import '../../../../core/services/driver_location_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/localization/sahyan_language_selector.dart';
 import '../../../../core/services/biometric_service.dart';
+import '../../../../core/theme/app_theme_mode_provider.dart';
 import '../../../../core/widgets/design_system.dart';
 import '../../../../shared/widgets/feedback/sahyan_legal_sheet.dart';
 import '../../../../shared/widgets/feedback/sahyan_logout_bottom_sheet.dart';
@@ -23,10 +26,17 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _marketingEmails = false;
   bool _locationSharing = true;
   bool _appLockEnabled = false;
+  bool _savingPreferences = false;
 
   @override
   void initState() {
     super.initState();
+    final preferences =
+        ref.read(authProvider).user?.preferences ?? const UserPreferences();
+    _pushNotifications = preferences.notifications;
+    _rideAlerts = preferences.rideAlerts;
+    _marketingEmails = preferences.marketingEmails;
+    _locationSharing = preferences.locationSharing;
     _loadAppLock();
   }
 
@@ -36,14 +46,68 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     if (mounted) setState(() => _appLockEnabled = enabled);
   }
 
+  Future<void> _savePreference(String key, bool value) async {
+    if (_savingPreferences) return;
+    setState(() => _savingPreferences = true);
+    try {
+      final response = await ref
+          .read(apiClientProvider)
+          .put('/users/preferences', body: {key: value});
+      if (response['success'] != true || response['data'] is! Map) {
+        throw StateError('Preference not saved');
+      }
+      final preferences = UserPreferences.fromJson(
+        Map<String, dynamic>.from(response['data']),
+      );
+      final user = ref.read(authProvider).user;
+      if (user != null) {
+        ref
+            .read(authProvider.notifier)
+            .updateUser(user.copyWith(preferences: preferences));
+      }
+      if (key == 'locationSharing' && !value) {
+        await DriverLocationService.instance.stopStreaming();
+      }
+      if (mounted) {
+        setState(() {
+          _pushNotifications = preferences.notifications;
+          _rideAlerts = preferences.rideAlerts;
+          _marketingEmails = preferences.marketingEmails;
+          _locationSharing = preferences.locationSharing;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Preference was not saved. Your previous setting is kept. Retry when connected.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _savingPreferences = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final user = authState.user;
     final l10n = context.l10n;
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final accent = isDark ? tokens.mint : tokens.brand;
+    final themeMode = ref.watch(appThemeModeProvider);
+    final themeModeLabel = switch (themeMode) {
+      ThemeMode.light => 'Light',
+      ThemeMode.dark => 'Dark',
+      ThemeMode.system => 'System default',
+    };
 
     return Scaffold(
-      backgroundColor: AppColors.warmBackground,
+      backgroundColor: tokens.canvas,
       appBar: SahyanAppBar(title: l10n.settingsTitle, showBackButton: true),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -51,6 +115,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (_savingPreferences) const LinearProgressIndicator(),
               // Account Section
               _buildSectionHeader(l10n.accountSectionHeader),
               SahyanCard(
@@ -184,22 +249,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _buildSectionHeader(l10n.languageAndRegion),
               SahyanCard(
                 padding: EdgeInsets.zero,
-                child: ListTile(
-                  leading: const Icon(
-                    Icons.language_rounded,
-                    color: AppColors.primaryForest,
-                  ),
-                  title: Text(
-                    l10n.preferredLanguage,
-                    style: AppTypography.cardTitle.copyWith(fontSize: 14),
-                  ),
-                  subtitle: Text(
-                    l10n.languageSubtitle,
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.textSecondary,
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: Icon(Icons.palette_outlined, color: accent),
+                      title: Text(
+                        'Appearance',
+                        style: AppTypography.cardTitle.copyWith(
+                          fontSize: 14,
+                          color: tokens.ink,
+                        ),
+                      ),
+                      subtitle: Text(
+                        themeModeLabel,
+                        style: AppTypography.caption.copyWith(
+                          color: tokens.muted,
+                        ),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_right_rounded,
+                        color: tokens.muted,
+                      ),
+                      onTap: () => context.push('/settings/appearance'),
                     ),
-                  ),
-                  trailing: const SahyanLanguageSelector(),
+                    Divider(height: 1, color: tokens.border),
+                    ListTile(
+                      leading: Icon(Icons.language_rounded, color: accent),
+                      title: Text(
+                        l10n.preferredLanguage,
+                        style: AppTypography.cardTitle.copyWith(
+                          fontSize: 14,
+                          color: tokens.ink,
+                        ),
+                      ),
+                      subtitle: Text(
+                        l10n.languageSubtitle,
+                        style: AppTypography.caption.copyWith(
+                          color: tokens.muted,
+                        ),
+                      ),
+                      trailing: const SahyanLanguageSelector(),
+                    ),
+                  ],
                 ),
               ),
 
@@ -218,15 +309,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         style: AppTypography.cardTitle.copyWith(fontSize: 14),
                       ),
                       subtitle: Text(
-                        l10n.pushNotificationsSubtitle,
+                        'Save your notification preference. System push delivery depends on device configuration.',
                         style: AppTypography.caption.copyWith(
                           color: AppColors.textSecondary,
                         ),
                       ),
                       value: _pushNotifications,
-                      onChanged: (val) {
-                        setState(() => _pushNotifications = val);
-                      },
+                      onChanged: _savingPreferences
+                          ? null
+                          : (val) => _savePreference('notifications', val),
                     ),
                     const Divider(height: 1, color: AppColors.border),
                     SwitchListTile(
@@ -242,9 +333,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ),
                       value: _rideAlerts,
-                      onChanged: (val) {
-                        setState(() => _rideAlerts = val);
-                      },
+                      onChanged: _savingPreferences
+                          ? null
+                          : (val) => _savePreference('rideAlerts', val),
                     ),
                     const Divider(height: 1, color: AppColors.border),
                     SwitchListTile(
@@ -260,9 +351,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ),
                       value: _marketingEmails,
-                      onChanged: (val) {
-                        setState(() => _marketingEmails = val);
-                      },
+                      onChanged: _savingPreferences
+                          ? null
+                          : (val) => _savePreference('marketingEmails', val),
                     ),
                   ],
                 ),
@@ -289,9 +380,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         ),
                       ),
                       value: _locationSharing,
-                      onChanged: (val) {
-                        setState(() => _locationSharing = val);
-                      },
+                      onChanged: _savingPreferences
+                          ? null
+                          : (val) => _savePreference('locationSharing', val),
                     ),
                     const Divider(height: 1, color: AppColors.border),
                     SwitchListTile(
@@ -580,7 +671,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 } else {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Failed to delete account. Try again later.'),
+                      content: Text(
+                        'Failed to delete account. Try again later.',
+                      ),
                       backgroundColor: AppColors.mutedRust,
                     ),
                   );

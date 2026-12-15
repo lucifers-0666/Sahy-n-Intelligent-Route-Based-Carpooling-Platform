@@ -1,7 +1,9 @@
+import '../../../trip/presentation/widgets/journey_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sahyan/app/theme/app_theme.dart';
 import 'package:sahyan/features/bookings/domain/booking_model.dart';
 import 'package:sahyan/features/bookings/presentation/bookings_provider.dart';
 import 'package:sahyan/features/rides/presentation/rides_provider.dart';
@@ -83,26 +85,27 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
   }
 
   Future<void> _handleCancelBooking(String bookingId) async {
+    final tokens = context.sahyanTokens;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: Colors.white,
+        backgroundColor: tokens.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         title: Text(
           context.l10n.cancelRequestConfirmTitle,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Plus Jakarta Sans',
             fontSize: 16,
             fontWeight: FontWeight.w800,
-            color: BookingsHubColors.textPrimary,
+            color: tokens.ink,
           ),
         ),
         content: Text(
           context.l10n.cancelRequestConfirmMessage,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Plus Jakarta Sans',
             fontSize: 13,
-            color: BookingsHubColors.textMuted,
+            color: tokens.muted,
             height: 1.35,
           ),
         ),
@@ -134,7 +137,9 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
     );
 
     if (confirmed == true && mounted) {
-      await ref.read(bookingsNotifierProvider.notifier).cancelBooking(bookingId);
+      await ref
+          .read(bookingsNotifierProvider.notifier)
+          .cancelBooking(bookingId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(context.l10n.bookingRequestCancelled)),
@@ -165,16 +170,18 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
       SegmentedPillBarItem(label: context.l10n.tabHistory),
     ];
 
+    final tokens = context.sahyanTokens;
+    final primaryAccent = context.isDark ? tokens.mint : tokens.brand;
     return Scaffold(
-      backgroundColor: BookingsHubColors.canvas,
+      backgroundColor: tokens.canvas,
       appBar: AppBar(
-        backgroundColor: BookingsHubColors.surface,
+        backgroundColor: tokens.card,
         elevation: 0,
         title: Text(
           context.l10n.myJourneys,
-          style: const TextStyle(
+          style: TextStyle(
             fontFamily: 'Plus Jakarta Sans',
-            color: BookingsHubColors.textPrimary,
+            color: tokens.ink,
             fontSize: 20,
             fontWeight: FontWeight.w800,
             letterSpacing: -0.3,
@@ -182,17 +189,17 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.directions_car_rounded,
-              color: BookingsHubColors.pinePrimary,
+              color: primaryAccent,
             ),
             tooltip: 'Offered Rides (Driver)',
             onPressed: () => context.push('/driver/rides'),
           ),
           IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.history_rounded,
-              color: BookingsHubColors.textMuted,
+              color: tokens.muted,
             ),
             tooltip: 'Trip History',
             onPressed: () => context.push('/ride-history'),
@@ -265,7 +272,8 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
                                       if (b.ride != null) {
                                         ref
                                             .read(selectedRideProvider.notifier)
-                                            .state = b.ride;
+                                            .state = b
+                                            .ride;
                                       }
                                       final targetId = b.rideId.isNotEmpty
                                           ? b.rideId
@@ -282,33 +290,14 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
                                         );
                                       }
                                     },
-                                    onCall: () {
-                                      final name = b.ride?.driverName.isNotEmpty == true
-                                          ? b.ride!.driverName
-                                          : 'Verified Driver';
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(
-                                          content: Text('Calling driver $name...'),
-                                          duration: const Duration(seconds: 2),
-                                        ),
-                                      );
-                                    },
-                                    onChat: () => context.push('/messages/${b.id}'),
-                                    onShare: () {
-                                      final drop = b.drop.address.isNotEmpty
-                                          ? b.drop.address
-                                          : (b.ride?.destination.address ?? 'destination');
-                                      Clipboard.setData(ClipboardData(
-                                        text: 'Track my Sahyan journey to $drop live: https://sahyan.app/track/${b.id}',
-                                      ));
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(
-                                          content: Text('Live journey tracking link copied'),
-                                          duration: Duration(seconds: 2),
-                                        ),
-                                      );
-                                    },
-                                    onSos: () => SosActionBottomSheet.show(context, booking: b),
+                                    onCall: () => callJourneyPartner(context, ref, b),
+                                    onChat: () =>
+                                        context.push('/messages/${b.id}'),
+                                    onShare: () => shareJourneyDetails(context, ref, b),
+                                    onSos: () => SosActionBottomSheet.show(
+                                      context,
+                                      booking: b,
+                                    ),
                                   ),
                                   const SizedBox(height: 16),
                                 ],
@@ -318,7 +307,7 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
                             _buildEmptyActivePassesCard(),
                           ],
                           const SizedBox(height: 14),
-                          _buildEcoImpactCard(),
+
                           const SizedBox(height: 110),
                         ],
                       ),
@@ -351,7 +340,7 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
                             _buildEmptyPendingRequestsCard(),
                           ],
                           const SizedBox(height: 14),
-                          _buildEcoImpactCard(),
+
                           const SizedBox(height: 110),
                         ],
                       ),
@@ -384,7 +373,7 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
                             _buildEmptyHistoryCard(),
                           ],
                           const SizedBox(height: 14),
-                          _buildEcoImpactCard(),
+
                           const SizedBox(height: 110),
                         ],
                       ),
@@ -414,7 +403,9 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: hasLiveRide ? BookingsHubColors.softMint : BookingsHubColors.canvas,
+        color: hasLiveRide
+            ? BookingsHubColors.softMint
+            : BookingsHubColors.canvas,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: hasLiveRide
@@ -446,7 +437,7 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Driver heading to · $shortPickup',
+                        'Journey pickup · $shortPickup',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -458,7 +449,9 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Boarding PIN: ${booking.securityPin} · Track live for ETA',
+                        booking.hasBoardingPin
+                            ? 'Boarding PIN: ${booking.securityPin} · Track your ride'
+                            : 'Boarding PIN unavailable · View booking status',
                         style: const TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 11,
@@ -575,7 +568,9 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
                   color: BookingsHubColors.amberFill,
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: BookingsHubColors.amberWarning.withValues(alpha: 0.3),
+                    color: BookingsHubColors.amberWarning.withValues(
+                      alpha: 0.3,
+                    ),
                     width: 0.8,
                   ),
                 ),
@@ -698,15 +693,9 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
                           ? booking.rideId
                           : (booking.ride?.id ?? '');
                       if (targetId.isNotEmpty) {
-                        context.push(
-                          '/rides/$targetId',
-                          extra: booking.ride,
-                        );
+                        context.push('/rides/$targetId', extra: booking.ride);
                       } else if (booking.ride != null) {
-                        context.push(
-                          '/ride-details',
-                          extra: booking.ride,
-                        );
+                        context.push('/ride-details', extra: booking.ride);
                       } else {
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
@@ -760,10 +749,10 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
     final seats = booking.requestedSeats;
     final driverName = booking.ride?.driverName.isNotEmpty == true
         ? booking.ride!.driverName
-        : 'Rohit Patel';
+        : 'Driver details pending';
     final vehicleModel = booking.ride?.vehicle.make.isNotEmpty == true
         ? '${booking.ride!.vehicle.make} ${booking.ride!.vehicle.model}'
-        : 'Honda City ZX';
+        : 'Vehicle details pending';
     final isCompleted = booking.status == BookingStatus.completed;
     final statusColor = isCompleted
         ? BookingsHubColors.mintAccent
@@ -809,353 +798,139 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-          // Header Row: Date & Status Tag
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: BookingsHubColors.softPill,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  formattedDate,
-                  style: const TextStyle(
-                    fontFamily: 'Plus Jakarta Sans',
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: BookingsHubColors.textMuted,
-                  ),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: statusColor.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  statusText,
-                  style: TextStyle(
-                    fontFamily: 'Plus Jakarta Sans',
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: statusColor,
-                    letterSpacing: 0.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-
-          // Route: Rajkot ➔ Ahmedabad
-          Text(
-            '$originCity ➔ $destCity',
-            style: const TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: BookingsHubColors.textPrimary,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 4),
-
-          // Fare & Seats: ₹350 total · 1 Seat
-          Text(
-            '₹$fare total · $seats Seat${seats > 1 ? 's' : ''}',
-            style: const TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: BookingsHubColors.textMuted,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          const SizedBox(height: 6),
-
-          // Driver info with vehicle model
-          Text(
-            'Driver: $driverName · $vehicleModel',
-            style: const TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: BookingsHubColors.textSubtle,
-            ),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-
-          // Action Button: Rate Trip & Driver (for completed bookings)
-          if (isCompleted) ...[
-            const SizedBox(height: 14),
-            const Divider(color: BookingsHubColors.border, height: 1, thickness: 0.8),
-            const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              height: 40,
-              child: OutlinedButton.icon(
-                onPressed: () => RateTripSheet.show(
-                  context,
-                  booking: booking,
-                  driverName: driverName,
-                ),
-                icon: const Icon(
-                  Icons.star_rounded,
-                  size: 16,
-                  color: BookingsHubColors.goldStar,
-                ),
-                label: const Text(
-                  'Rate Trip & Driver',
-                  style: TextStyle(
-                    fontFamily: 'Plus Jakarta Sans',
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: BookingsHubColors.pinePrimary,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: BookingsHubColors.pinePrimary,
-                  side: const BorderSide(
-                    color: BookingsHubColors.pinePrimary,
-                    width: 0.8,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    ),
-  ),
-),
-);
-  }
-
-  // ─────────────────────────────────────────────────────────────────────────────
-  // 4. Interactive Eco & Carbon Impact Bento
-  // ─────────────────────────────────────────────────────────────────────────────
-
-  Widget _buildEcoImpactCard() {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          HapticFeedback.lightImpact();
-          _showCarbonBreakdownModal(context);
-        },
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: BookingsHubColors.softMint,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: BookingsHubColors.mintAccent.withValues(alpha: 0.25),
-              width: 0.8,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: BookingsHubColors.mintAccent.withValues(alpha: 0.25),
-                      blurRadius: 8,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
-                ),
-                child: const Center(
-                  child: Icon(
-                    Icons.eco_rounded,
-                    color: BookingsHubColors.mintAccent,
-                    size: 20,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'You saved 14.8 kg CO₂ this month',
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: BookingsHubColors.textPrimary,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Top 12% among Gujarat EV Corridor sharers',
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                        color: BookingsHubColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: BookingsHubColors.pinePrimary,
-                size: 22,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  void _showCarbonBreakdownModal(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(ctx).size.height * 0.85,
-        ),
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: BookingsHubColors.border,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
+                // Header Row: Date & Status Tag
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Expanded(
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: BookingsHubColors.softPill,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
                       child: Text(
-                        'Carbon Savings Breakdown',
-                        style: TextStyle(
+                        formattedDate,
+                        style: const TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: BookingsHubColors.textPrimary,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: BookingsHubColors.textMuted,
                         ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.close_rounded, size: 20),
-                      onPressed: () => Navigator.pop(ctx),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        statusText,
+                        style: TextStyle(
+                          fontFamily: 'Plus Jakarta Sans',
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: statusColor,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: BookingsHubColors.softMint,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: const Text(
-                    'Gujarat EV & Green Corridor Leader',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: BookingsHubColors.pinePrimary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    _buildEcoMetricCell('14.8 kg', 'Total CO₂ Offset', 'Equivalent to 2 trees planted'),
-                    const SizedBox(width: 10),
-                    _buildEcoMetricCell('6.2 L', 'Fuel Conserved', 'Saved via shared corridor'),
                   ],
                 ),
                 const SizedBox(height: 10),
-                Row(
-                  children: [
-                    _buildEcoMetricCell('320 km', 'Corridor Distance', 'Shared passenger travel'),
-                    const SizedBox(width: 10),
-                    _buildEcoMetricCell('3.4x', 'Fleet Efficiency', 'Vs single-occupancy vehicle'),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: BookingsHubColors.inputBg,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: BookingsHubColors.border, width: 0.8),
+
+                // Route: Rajkot ➔ Ahmedabad
+                Text(
+                  '$originCity ➔ $destCity',
+                  style: const TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: BookingsHubColors.textPrimary,
                   ),
-                  child: const Text(
-                    'Calculated based on ARAI passenger vehicle average emission benchmarks (120g CO₂/km) for multi-passenger corridor sharing.',
-                    style: TextStyle(
-                      fontFamily: 'Plus Jakarta Sans',
-                      fontSize: 11,
-                      color: BookingsHubColors.textMuted,
-                      height: 1.35,
-                    ),
-                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  width: double.infinity,
-                  height: 48,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: BookingsHubColors.pinePrimary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
+                const SizedBox(height: 4),
+
+                // Fare & Seats: ₹350 total · 1 Seat
+                Text(
+                  '₹$fare total · $seats Seat${seats > 1 ? 's' : ''}',
+                  style: const TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: BookingsHubColors.textMuted,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 6),
+
+                // Driver info with vehicle model
+                Text(
+                  'Driver: $driverName · $vehicleModel',
+                  style: const TextStyle(
+                    fontFamily: 'Plus Jakarta Sans',
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: BookingsHubColors.textSubtle,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+
+                // Action Button: Rate Trip & Driver (for completed bookings)
+                if (isCompleted) ...[
+                  const SizedBox(height: 14),
+                  const Divider(
+                    color: BookingsHubColors.border,
+                    height: 1,
+                    thickness: 0.8,
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 40,
+                    child: OutlinedButton.icon(
+                      onPressed: () => RateTripSheet.show(
+                        context,
+                        booking: booking,
+                        driverName: driverName,
                       ),
-                      elevation: 0,
-                    ),
-                    child: const Text(
-                      'Done',
-                      style: TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                      icon: const Icon(
+                        Icons.star_rounded,
+                        size: 16,
+                        color: BookingsHubColors.goldStar,
+                      ),
+                      label: const Text(
+                        'Rate Trip & Driver',
+                        style: TextStyle(
+                          fontFamily: 'Plus Jakarta Sans',
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: BookingsHubColors.pinePrimary,
+                        ),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: BookingsHubColors.pinePrimary,
+                        side: const BorderSide(
+                          color: BookingsHubColors.pinePrimary,
+                          width: 0.8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -1164,68 +939,21 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
     );
   }
 
-  Widget _buildEcoMetricCell(String value, String title, String subtitle) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: BookingsHubColors.inputBg,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: BookingsHubColors.border, width: 0.8),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              value,
-              style: const TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                color: BookingsHubColors.pinePrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: BookingsHubColors.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: 'Plus Jakarta Sans',
-                fontSize: 10,
-                color: BookingsHubColors.textMuted,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   // ─────────────────────────────────────────────────────────────────────────────
-  // 5. Empty States
+  // 4. Interactive Eco & Carbon Impact Bento
   // ─────────────────────────────────────────────────────────────────────────────
 
   Widget _buildEmptyActivePassesCard() {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final primaryAccent = isDark ? tokens.mint : tokens.brand;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
       decoration: BoxDecoration(
-        color: BookingsHubColors.surface,
+        color: tokens.card,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: BookingsHubColors.border, width: 0.8),
+        border: Border.all(color: tokens.border, width: 0.8),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -1240,34 +968,34 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
           Container(
             width: 64,
             height: 64,
-            decoration: const BoxDecoration(
-              color: BookingsHubColors.softMint,
+            decoration: BoxDecoration(
+              color: tokens.surfaceHigh,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
+            child: Icon(
               Icons.confirmation_number_outlined,
               size: 30,
-              color: BookingsHubColors.pinePrimary,
+              color: primaryAccent,
             ),
           ),
           const SizedBox(height: 16),
           Text(
             context.l10n.noActiveBoardingPasses,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: BookingsHubColors.textPrimary,
+              color: tokens.ink,
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Your confirmed trips, departure PIN, and live driver tracking will appear here.',
             textAlign: TextAlign.center,
             style: TextStyle(
               fontFamily: 'Plus Jakarta Sans',
               fontSize: 13,
-              color: BookingsHubColors.textMuted,
+              color: tokens.muted,
               height: 1.4,
             ),
           ),
@@ -1275,10 +1003,10 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
           SizedBox(
             height: 48,
             child: ElevatedButton(
-              onPressed: () => context.go('/rides'),
+              onPressed: () => context.go('/search-results'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: BookingsHubColors.pinePrimary,
-                foregroundColor: Colors.white,
+                backgroundColor: primaryAccent,
+                foregroundColor: isDark ? AppColors.ink : Colors.white,
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -1301,13 +1029,14 @@ class _BookingsHubScreenState extends ConsumerState<BookingsHubScreen> {
   }
 
   Widget _buildEmptyPendingRequestsCard() {
+    final tokens = context.sahyanTokens;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
       decoration: BoxDecoration(
-        color: BookingsHubColors.surface,
+        color: tokens.card,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: BookingsHubColors.border, width: 0.8),
+        border: Border.all(color: tokens.border, width: 0.8),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -1456,7 +1185,7 @@ class DigitalBoardingPass extends StatelessWidget {
   Widget build(BuildContext context) {
     final driverName = booking.ride?.driverName.isNotEmpty == true
         ? booking.ride!.driverName
-        : 'Rohit Patel';
+        : 'Driver details pending';
     final initials = driverName
         .split(' ')
         .where((s) => s.isNotEmpty)
@@ -1466,44 +1195,49 @@ class DigitalBoardingPass extends StatelessWidget {
         .toUpperCase();
     final driverRating = booking.ride != null && booking.ride!.driverRating > 0
         ? booking.ride!.driverRating.toStringAsFixed(2)
-        : '4.92';
+        : 'Not rated';
     final vehicleModel =
         booking.ride != null && booking.ride!.vehicle.make.isNotEmpty
-            ? '${booking.ride!.vehicle.make} ${booking.ride!.vehicle.model}'
-            : 'Honda City ZX';
+        ? '${booking.ride!.vehicle.make} ${booking.ride!.vehicle.model}'
+        : 'Vehicle details pending';
     final vehiclePlate =
         booking.ride?.vehicle.registrationNumber.isNotEmpty == true
-            ? booking.ride!.vehicle.registrationNumber
-            : 'GJ 01 AB 1234';
-    final pinCode = booking.securityPin;
+        ? booking.ride!.vehicle.registrationNumber
+        : 'Registration pending';
+    final pinCode = booking.hasBoardingPin
+        ? booking.securityPin
+        : 'Unavailable';
 
     final departureTime = booking.ride?.departureTime.isNotEmpty == true
         ? booking.ride!.departureTime
-        : '06:30 PM';
+        : 'Departure pending';
     final arrivalTime = booking.ride?.estimatedArrival.isNotEmpty == true
         ? booking.ride!.estimatedArrival
-        : '09:45 PM';
+        : 'Arrival pending';
 
     final pickupName = booking.pickup.address.isNotEmpty
         ? booking.pickup.address
         : (booking.ride?.origin.address.isNotEmpty == true
               ? booking.ride!.origin.address
-              : 'Prahlad Nagar, SG Highway, Ahmedabad');
+              : booking.pickup.name);
     final dropName = booking.drop.address.isNotEmpty
         ? booking.drop.address
         : (booking.ride?.destination.address.isNotEmpty == true
               ? booking.ride!.destination.address
-              : 'Kalawad Road, Rajkot');
+              : booking.drop.name);
 
     final distanceDurationText = booking.ride?.route != null
-        ? '${booking.ride!.route!.formattedDistance} · Non-stop · Est. ${booking.ride!.route!.formattedDuration}'
-        : '215 km · Non-stop · Est. 3h 15m';
+        ? '${booking.ride!.route!.formattedDistance} · Est. ${booking.ride!.route!.formattedDuration}'
+        : 'Route details pending';
 
+    final tokens = context.sahyanTokens;
+    final primaryAccent = context.isDark ? tokens.mint : tokens.brand;
+    final showPin = booking.isPaid && booking.hasBoardingPin;
     return Container(
       decoration: BoxDecoration(
-        color: BookingsHubColors.surface,
+        color: tokens.card,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: BookingsHubColors.border, width: 0.8),
+        border: Border.all(color: tokens.border, width: 0.8),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -1525,129 +1259,131 @@ class DigitalBoardingPass extends StatelessWidget {
                     final isMobile = constraints.maxWidth < 460;
 
                     Widget buildAvatar() => Container(
-                          width: 40,
-                          height: 40,
-                          decoration: const BoxDecoration(
-                            color: BookingsHubColors.softPill,
-                            shape: BoxShape.circle,
+                      width: 40,
+                      height: 40,
+                      decoration: const BoxDecoration(
+                        color: BookingsHubColors.softPill,
+                        shape: BoxShape.circle,
+                      ),
+                      child: Center(
+                        child: Text(
+                          initials.isNotEmpty ? initials : 'RP',
+                          style: const TextStyle(
+                            fontFamily: 'Plus Jakarta Sans',
+                            color: BookingsHubColors.pinePrimary,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13,
                           ),
-                          child: Center(
-                            child: Text(
-                              initials.isNotEmpty ? initials : 'RP',
-                              style: const TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                color: BookingsHubColors.pinePrimary,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ),
-                        );
+                        ),
+                      ),
+                    );
 
                     Widget buildDriverRatingBadge() => Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1.5,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: BookingsHubColors.softMint,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.star_rounded,
+                            size: 11,
+                            color: BookingsHubColors.goldStar,
                           ),
-                          decoration: BoxDecoration(
-                            color: BookingsHubColors.softMint,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 11,
-                                color: BookingsHubColors.goldStar,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                driverRating,
-                                style: const TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700,
-                                  color: BookingsHubColors.pinePrimary,
-                                ),
-                              ),
-                            ],
-                          ),
-                        );
-
-                    Widget buildVehicleChip() => Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: BookingsHubColors.softPill,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            '$vehicleModel · $vehiclePlate',
+                          const SizedBox(width: 2),
+                          Text(
+                            driverRating,
                             style: const TextStyle(
                               fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: BookingsHubColors.textMuted,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: BookingsHubColors.pinePrimary,
                             ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
                           ),
-                        );
+                        ],
+                      ),
+                    );
+
+                    Widget buildVehicleChip() => Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: BookingsHubColors.softPill,
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '$vehicleModel · $vehiclePlate',
+                        style: const TextStyle(
+                          fontFamily: 'Plus Jakarta Sans',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          color: BookingsHubColors.textMuted,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    );
 
                     Widget buildStatusBadge() => Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: BookingsHubColors.softMint,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: BookingsHubColors.mintAccent.withValues(
+                            alpha: 0.4,
                           ),
-                          decoration: BoxDecoration(
-                            color: BookingsHubColors.softMint,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: BookingsHubColors.mintAccent
-                                  .withValues(alpha: 0.4),
-                              width: 0.8,
+                          width: 0.8,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: const BoxDecoration(
+                              color: BookingsHubColors.mintAccent,
+                              shape: BoxShape.circle,
                             ),
                           ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 6,
-                                height: 6,
-                                decoration: const BoxDecoration(
-                                  color: BookingsHubColors.mintAccent,
-                                  shape: BoxShape.circle,
-                                ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              booking.isPaid
+                                  ? 'CONFIRMED & PAID'
+                                  : 'PAYMENT PENDING',
+                              style: TextStyle(
+                                fontFamily: 'Plus Jakarta Sans',
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.5,
+                                color: BookingsHubColors.pinePrimary,
                               ),
-                              const SizedBox(width: 4),
-                              const Text(
-                                'CONFIRMED & PAID',
-                                style: TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5,
-                                  color: BookingsHubColors.pinePrimary,
-                                ),
-                              ),
-                            ],
+                            ),
                           ),
-                        );
+                        ],
+                      ),
+                    );
 
                     if (isMobile) {
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Flexible(child: buildVehicleChip()),
-                              const SizedBox(width: 8),
-                              buildStatusBadge(),
-                            ],
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [buildVehicleChip(), buildStatusBadge()],
                           ),
                           const SizedBox(height: 10),
                           Row(
@@ -1659,8 +1395,7 @@ class DigitalBoardingPass extends StatelessWidget {
                                 child: Wrap(
                                   spacing: 4,
                                   runSpacing: 2,
-                                  crossAxisAlignment:
-                                      WrapCrossAlignment.center,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
                                     Text(
                                       driverName,
@@ -1671,11 +1406,12 @@ class DigitalBoardingPass extends StatelessWidget {
                                         color: BookingsHubColors.textPrimary,
                                       ),
                                     ),
-                                    const Icon(
-                                      Icons.verified_rounded,
-                                      size: 14,
-                                      color: BookingsHubColors.mintAccent,
-                                    ),
+                                    if (booking.ride?.isDriverVerified == true)
+                                      const Icon(
+                                        Icons.verified_rounded,
+                                        size: 14,
+                                        color: BookingsHubColors.mintAccent,
+                                      ),
                                     buildDriverRatingBadge(),
                                   ],
                                 ),
@@ -1709,11 +1445,12 @@ class DigitalBoardingPass extends StatelessWidget {
                                       color: BookingsHubColors.textPrimary,
                                     ),
                                   ),
-                                  const Icon(
-                                    Icons.verified_rounded,
-                                    size: 14,
-                                    color: BookingsHubColors.mintAccent,
-                                  ),
+                                  if (booking.ride?.isDriverVerified == true)
+                                    const Icon(
+                                      Icons.verified_rounded,
+                                      size: 14,
+                                      color: BookingsHubColors.mintAccent,
+                                    ),
                                   buildDriverRatingBadge(),
                                 ],
                               ),
@@ -1737,11 +1474,17 @@ class DigitalBoardingPass extends StatelessWidget {
                     onTap: onViewDetails,
                     borderRadius: BorderRadius.circular(14),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 12,
+                      ),
                       decoration: BoxDecoration(
                         color: BookingsHubColors.inputBg,
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: BookingsHubColors.border, width: 0.8),
+                        border: Border.all(
+                          color: BookingsHubColors.border,
+                          width: 0.8,
+                        ),
                       ),
                       child: Row(
                         children: [
@@ -1878,73 +1621,85 @@ class DigitalBoardingPass extends StatelessWidget {
             padding: const EdgeInsets.all(16),
             child: Column(
               children: [
-                // Highlighted PIN Container
+                // Highlighted PIN / Seat Reservation Container
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
-                    color: BookingsHubColors.inputBg,
+                    color: tokens.surfaceHigh,
                     borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: BookingsHubColors.border, width: 0.8),
+                    border: Border.all(
+                      color: tokens.border,
+                      width: 0.8,
+                    ),
                   ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'CONTACTLESS BOARDING PIN',
+                              showPin
+                                  ? 'CONTACTLESS BOARDING PIN'
+                                  : (!booking.isPaid
+                                        ? 'SEAT RESERVED'
+                                        : 'BOARDING PIN PENDING'),
                               style: TextStyle(
                                 fontFamily: 'Plus Jakarta Sans',
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
-                                color: BookingsHubColors.textMuted,
+                                color: tokens.muted,
                                 letterSpacing: 1.0,
                               ),
                             ),
-                            SizedBox(height: 2),
+                            const SizedBox(height: 2),
                             Text(
-                              'Show to driver at boarding',
+                              showPin
+                                  ? 'Show to driver at boarding'
+                                  : (!booking.isPaid
+                                        ? 'Complete payment to unlock your 4-digit boarding PIN'
+                                        : 'Your 4-digit PIN will appear when the trip starts'),
                               style: TextStyle(
                                 fontFamily: 'Plus Jakarta Sans',
                                 fontSize: 11,
                                 fontWeight: FontWeight.w500,
-                                color: BookingsHubColors.textSubtle,
+                                color: tokens.muted,
                               ),
                             ),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: BookingsHubColors.border, width: 0.8),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.03),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1),
+                      if (showPin) ...[
+                        const SizedBox(width: 12),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: tokens.card,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: tokens.border,
+                              width: 0.8,
                             ),
-                          ],
-                        ),
-                        child: Text(
-                          pinCode,
-                          style: const TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: BookingsHubColors.pinePrimary,
-                            letterSpacing: 3.0,
+                          ),
+                          child: Text(
+                            pinCode,
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                              color: primaryAccent,
+                              letterSpacing: 3.0,
+                            ),
                           ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -2062,9 +1817,7 @@ class DigitalBoardingPass extends StatelessWidget {
                       width: 0.8,
                     ),
                   ),
-                  child: Center(
-                    child: Icon(icon, color: color, size: 20),
-                  ),
+                  child: Center(child: Icon(icon, color: color, size: 20)),
                 ),
                 const SizedBox(height: 6),
                 Text(

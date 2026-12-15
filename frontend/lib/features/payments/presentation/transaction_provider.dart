@@ -41,17 +41,23 @@ class TransactionLedgerState {
 
 class TransactionLedgerNotifier extends StateNotifier<TransactionLedgerState> {
   final ApiClient _apiClient;
+  final String type;
 
-  TransactionLedgerNotifier(this._apiClient) : super(const TransactionLedgerState()) {
+  TransactionLedgerNotifier(this._apiClient, {this.type = 'all'})
+    : super(const TransactionLedgerState()) {
     loadTransactions();
   }
 
   Future<void> loadTransactions({String? status}) async {
     final activeStatus = status ?? state.statusFilter;
-    state = state.copyWith(isLoading: true, errorMessage: null, statusFilter: activeStatus);
+    state = state.copyWith(
+      isLoading: true,
+      errorMessage: null,
+      statusFilter: activeStatus,
+    );
 
     try {
-      final queryParams = <String, String>{};
+      final queryParams = <String, String>{if (type != 'all') 'type': type};
       if (activeStatus != 'all') {
         queryParams['status'] = activeStatus;
       }
@@ -60,11 +66,15 @@ class TransactionLedgerNotifier extends StateNotifier<TransactionLedgerState> {
           ? '?${Uri(queryParameters: queryParams).query}'
           : '';
 
-      final response = await _apiClient.get('/payments/my-transactions$queryStr');
+      final response = await _apiClient.get(
+        '/payments/my-transactions$queryStr',
+      );
 
       if (response is Map<String, dynamic> && response['success'] == true) {
         final list = (response['data'] as List<dynamic>? ?? [])
-            .map((item) => TransactionModel.fromJson(item as Map<String, dynamic>))
+            .map(
+              (item) => TransactionModel.fromJson(item as Map<String, dynamic>),
+            )
             .toList();
 
         final metrics = response['metrics'] as Map<String, dynamic>?;
@@ -84,14 +94,13 @@ class TransactionLedgerNotifier extends StateNotifier<TransactionLedgerState> {
       } else {
         state = state.copyWith(
           isLoading: false,
-          errorMessage: response['message']?.toString() ?? 'Failed to load transaction history',
+          errorMessage:
+              response['message']?.toString() ??
+              'Failed to load transaction history',
         );
       }
     } catch (e) {
-      state = state.copyWith(
-        isLoading: false,
-        errorMessage: e.toString(),
-      );
+      state = state.copyWith(isLoading: false, errorMessage: e.toString());
     }
   }
 
@@ -103,8 +112,17 @@ class TransactionLedgerNotifier extends StateNotifier<TransactionLedgerState> {
 }
 
 final transactionLedgerProvider =
-    StateNotifierProvider<TransactionLedgerNotifier, TransactionLedgerState>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
-  return TransactionLedgerNotifier(apiClient);
-});
+    StateNotifierProvider<TransactionLedgerNotifier, TransactionLedgerState>((
+      ref,
+    ) {
+      final apiClient = ref.watch(apiClientProvider);
+      return TransactionLedgerNotifier(apiClient);
+    });
 
+final receivedTransactionLedgerProvider =
+    StateNotifierProvider<TransactionLedgerNotifier, TransactionLedgerState>(
+      (ref) => TransactionLedgerNotifier(
+        ref.watch(apiClientProvider),
+        type: 'received',
+      ),
+    );

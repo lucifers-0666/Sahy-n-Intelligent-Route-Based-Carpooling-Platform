@@ -19,18 +19,27 @@ class BookingConfirmationScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final booking = ref.watch(activeBookingProvider);
-    final ride = booking?.ride ?? booking?.rideDetails;
+    if (booking == null) {
+      return const Scaffold(
+        appBar: SahyanAppBar(title: 'Request confirmation'),
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'No request selected. Open My bookings to check your requests.',
+            ),
+          ),
+        ),
+      );
+    }
+    final ride = booking.ride;
 
-    final routeOrigin = booking != null
-        ? (booking.pickup.name.isNotEmpty
-              ? booking.pickup.name
-              : ride?.origin.city ?? 'Origin')
-        : 'Origin';
-    final routeDest = booking != null
-        ? (booking.drop.name.isNotEmpty
-              ? booking.drop.name
-              : ride?.destination.city ?? 'Destination')
-        : 'Destination';
+    final routeOrigin = booking.pickup.name.isNotEmpty
+        ? booking.pickup.name
+        : ride?.origin.city ?? 'Pickup unavailable';
+    final routeDest = booking.drop.name.isNotEmpty
+        ? booking.drop.name
+        : ride?.destination.city ?? 'Destination unavailable';
 
     final driverName = ride?.driverName ?? 'the driver';
     final vehicleName = ride?.vehicle.fullName ?? 'Vehicle';
@@ -54,35 +63,34 @@ class BookingConfirmationScreen extends ConsumerWidget {
               const SizedBox(height: 12),
               // Success / Pending Icon
               Container(
-                width: 80,
-                height: 80,
+                width: 64,
+                height: 64,
                 decoration: const BoxDecoration(
                   color: AppColors.softForest,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
                   Icons.send_rounded,
-                  size: 44,
+                  size: 32,
                   color: AppColors.primaryForest,
                 ),
               ),
               const SizedBox(height: 20),
 
-              Text('Request Sent', style: AppTypography.screenTitle),
+              Text(
+                booking.isPending ? 'Request Sent' : booking.statusDisplayName,
+                style: AppTypography.screenTitle,
+              ),
               const SizedBox(height: 10),
-              booking != null
-                  ? SahyanStatusBadge.fromBookingStatus(
-                      booking.status,
-                      label: booking.statusDisplayName,
-                    )
-                  : SahyanStatusBadge.variant(
-                      label: 'Pending Approval',
-                      variant: SahyanBadgeVariant.warning,
-                      icon: Icons.hourglass_top_rounded,
-                    ),
+              SahyanStatusBadge.fromBookingStatus(
+                booking.status,
+                label: booking.statusDisplayName,
+              ),
               const SizedBox(height: 12),
               Text(
-                'The driver needs to approve your request. You will be notified once $driverName confirms.',
+                booking.isPending
+                    ? 'The driver needs to approve your request. You will be notified once $driverName confirms.'
+                    : 'Check your booking for boarding details and the latest journey status.',
                 style: AppTypography.secondary,
                 textAlign: TextAlign.center,
               ),
@@ -90,128 +98,127 @@ class BookingConfirmationScreen extends ConsumerWidget {
               const SizedBox(height: 24),
 
               // Comprehensive Details Card (Boarding Pass Voucher Style)
-              if (booking != null)
-                SahyanCard(
-                  padding: const EdgeInsets.all(AppSpacing.base),
-                  child: Column(
-                    children: [
-                      // Boarding Voucher Header
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.md,
-                          vertical: AppSpacing.xs + 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surfaceContainerLow,
-                          borderRadius: BorderRadius.circular(AppRadii.sm),
-                          border: Border.all(
-                            color: AppColors.border.withValues(alpha: 0.6),
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'SAHYĀN RESERVATION VOUCHER',
-                                style: AppTypography.caption.copyWith(
-                                  letterSpacing: 0.8,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.bold,
-                                  color: AppColors.primaryForest,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'PASSENGER SLIP',
-                              style: AppTypography.caption.copyWith(
-                                letterSpacing: 0.8,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w600,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
+              SahyanCard(
+                padding: const EdgeInsets.all(AppSpacing.base),
+                child: Column(
+                  children: [
+                    // Boarding Voucher Header
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.xs + 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                        border: Border.all(
+                          color: AppColors.border.withValues(alpha: 0.6),
                         ),
                       ),
-                      const SizedBox(height: AppSpacing.md),
-                      _buildDetailRow(
-                        'Route',
-                        '$routeOrigin \u2192 $routeDest',
-                        isBold: true,
-                      ),
-                      const Divider(height: 16, color: AppColors.border),
-                      _buildDetailRow('Departure', departure),
-                      const Divider(height: 16, color: AppColors.border),
-                      _buildDetailRow('Driver', driverName),
-                      const Divider(height: 16, color: AppColors.border),
-                      Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        crossAxisAlignment: CrossAxisAlignment.center,
                         children: [
                           Expanded(
-                            flex: 2,
                             child: Text(
-                              'Vehicle',
-                              style: AppTypography.secondary,
+                              'SAHYĀN RESERVATION VOUCHER',
+                              style: AppTypography.caption.copyWith(
+                                letterSpacing: 0.8,
+                                fontSize: 10,
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primaryForest,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                           const SizedBox(width: 8),
-                          Expanded(
-                            flex: 3,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                if (ride != null) ...[
-                                  VehicleIcon.illustration(
-                                    type: ride.vehicle.type,
-                                    width: 32,
-                                    height: 20,
-                                  ),
-                                  const SizedBox(width: 6),
-                                ],
-                                Flexible(
-                                  child: Text(
-                                    vehicleName,
-                                    style: AppTypography.bodyMedium.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: AppColors.textPrimary,
-                                    ),
-                                    textAlign: TextAlign.right,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
+                          Text(
+                            'PASSENGER SLIP',
+                            style: AppTypography.caption.copyWith(
+                              letterSpacing: 0.8,
+                              fontSize: 9,
+                              fontWeight: FontWeight.w600,
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ],
                       ),
-                      const Divider(height: 16, color: AppColors.border),
-                      _buildDetailRow(
-                        'Seats Requested',
-                        '${booking.requestedSeats} seat${booking.requestedSeats > 1 ? 's' : ''}',
-                      ),
-                      const Divider(height: 16, color: AppColors.border),
-                      _buildDetailRow(
-                        'Contribution Per Seat',
-                        '\u20B9${booking.contributionPerSeat.toStringAsFixed(0)}',
-                      ),
-                      const Divider(height: 16, color: AppColors.border),
-                      _buildDetailRow(
-                        'Total Contribution',
-                        '\u20B9${booking.totalContribution.toStringAsFixed(0)}',
-                        highlight: true,
-                      ),
-                      const Divider(height: 16, color: AppColors.border),
-                      _buildDetailRow('Pickup Point', booking.pickup.name),
-                      const Divider(height: 16, color: AppColors.border),
-                      _buildDetailRow('Drop Point', booking.drop.name),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    _buildDetailRow(
+                      'Route',
+                      '$routeOrigin \u2192 $routeDest',
+                      isBold: true,
+                    ),
+                    const Divider(height: 16, color: AppColors.border),
+                    _buildDetailRow('Departure', departure),
+                    const Divider(height: 16, color: AppColors.border),
+                    _buildDetailRow('Driver', driverName),
+                    const Divider(height: 16, color: AppColors.border),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: Text(
+                            'Vehicle',
+                            style: AppTypography.secondary,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 3,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              if (ride != null) ...[
+                                VehicleIcon.illustration(
+                                  type: ride.vehicle.type,
+                                  width: 32,
+                                  height: 20,
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              Flexible(
+                                child: Text(
+                                  vehicleName,
+                                  style: AppTypography.bodyMedium.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textPrimary,
+                                  ),
+                                  textAlign: TextAlign.right,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 16, color: AppColors.border),
+                    _buildDetailRow(
+                      'Seats Requested',
+                      '${booking.requestedSeats} seat${booking.requestedSeats > 1 ? 's' : ''}',
+                    ),
+                    const Divider(height: 16, color: AppColors.border),
+                    _buildDetailRow(
+                      'Contribution Per Seat',
+                      '\u20B9${booking.contributionPerSeat.toStringAsFixed(0)}',
+                    ),
+                    const Divider(height: 16, color: AppColors.border),
+                    _buildDetailRow(
+                      'Total Contribution',
+                      '\u20B9${booking.totalContribution.toStringAsFixed(0)}',
+                      highlight: true,
+                    ),
+                    const Divider(height: 16, color: AppColors.border),
+                    _buildDetailRow('Pickup Point', booking.pickup.name),
+                    const Divider(height: 16, color: AppColors.border),
+                    _buildDetailRow('Drop Point', booking.drop.name),
+                  ],
                 ),
+              ),
 
               const SizedBox(height: 28),
 

@@ -30,39 +30,19 @@ class ReviewRepositoryImpl implements ReviewRepository {
     required List<String> tags,
     String? comment,
   }) async {
-    try {
-      final response = await apiClient.post(
-        '/reviews',
-        body: {
-          'bookingId': bookingId,
-          'rating': rating,
-          'tags': tags,
-          'comment': comment ?? '',
-        },
-      );
-      return response;
-    } catch (e) {
-      // Return simulated success if offline or in mock test environment
-      return {
-        'success': true,
-        'message': 'Review submitted successfully',
-        'driverRating': {'average': rating.toDouble(), 'count': 1},
-      };
-    }
+    return await apiClient.post(
+      '/reviews',
+      body: {
+        'bookingId': bookingId,
+        'rating': rating,
+        'tags': tags,
+        'comment': comment ?? '',
+      },
+    );
   }
 
   @override
   Future<Map<String, dynamic>> getUserReviews(String userId) async {
-    try {
-      return await apiClient.get('/reviews/user/$userId');
-    } catch (_) {
-      return {
-        'success': true,
-        'data': {
-          'reviews': [],
-          'stats': {'average': 4.9, 'count': 12},
-        },
-      };
-    }
+    return await apiClient.get('/reviews/user/$userId');
   }
 }

@@ -3,12 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 export 'profile_safety_screen.dart';
 import 'package:sahyan/app/providers/user_mode_provider.dart';
-import 'package:sahyan/app/theme/app_colors.dart';
-import 'package:sahyan/app/theme/app_typography.dart';
-import 'package:sahyan/core/widgets/verification_badge.dart';
-import 'package:sahyan/core/widgets/rating_display.dart';
-import 'package:sahyan/core/widgets/primary_button.dart';
-import 'package:sahyan/core/utils/profile_image_helper.dart';
+import 'package:sahyan/core/localization/l10n_extension.dart';
+import 'package:sahyan/core/localization/sahyan_language_selector.dart';
+import 'package:sahyan/core/theme/app_theme_mode_provider.dart';
+import 'package:sahyan/core/widgets/design_system.dart';
 import 'package:sahyan/features/auth/presentation/auth_provider.dart';
 import 'package:sahyan/features/profile/presentation/profile_provider.dart';
 import 'package:sahyan/shared/models/user_model.dart';
@@ -17,596 +15,297 @@ import 'package:sahyan/shared/widgets/feedback/sahyan_logout_bottom_sheet.dart';
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
+  String _maskLicence(String licence) {
+    final trimmed = licence.trim();
+    if (trimmed.isEmpty) return 'Not submitted';
+    if (trimmed.length <= 6)
+      return '••••${trimmed.substring(trimmed.length - 2)}';
+    return '${trimmed.substring(0, 4)}••••${trimmed.substring(trimmed.length - 4)}';
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
     final user = authState.user;
     final userModeState = ref.watch(userModeProvider);
+    final themeMode = ref.watch(appThemeModeProvider);
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final accent = isDark ? tokens.mint : tokens.brand;
+
+    final themeModeLabel = switch (themeMode) {
+      ThemeMode.light => 'Light',
+      ThemeMode.dark => 'Dark',
+      ThemeMode.system => 'System default',
+    };
 
     return Scaffold(
-      backgroundColor: AppColors.warmBackground,
+      backgroundColor: tokens.canvas,
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        backgroundColor: AppColors.warmBackground,
+        backgroundColor: tokens.canvas,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
-        scrolledUnderElevation: 2.0,
-        shadowColor: Colors.black12,
-        shape: const Border(
-          bottom: BorderSide(color: AppColors.border, width: 0.8),
+        title: Text(
+          'Profile',
+          style: AppTypography.screenTitle.copyWith(color: tokens.ink),
         ),
-        title: Text('Account Profile', style: AppTypography.screenTitle),
+        actions: [
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: () => context.push('/settings'),
+            icon: Icon(Icons.settings_outlined, color: tokens.ink),
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
       body: SafeArea(
         child: authState.isLoading
-            ? const Center(
-                child: CircularProgressIndicator(
-                  color: AppColors.primaryForest,
-                ),
-              )
+            ? Center(child: CircularProgressIndicator(color: accent))
             : user == null
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24.0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: const BoxDecoration(
-                          color: AppColors.softForest,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.account_circle_outlined,
-                          size: 40,
-                          color: AppColors.primaryForest,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Unable to Load Profile',
-                        style: AppTypography.screenTitle.copyWith(fontSize: 20),
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Sign in to access your profile, manage registered vehicles, track emergency contacts, and offer rides.',
-                        style: AppTypography.secondary,
-                        textAlign: TextAlign.center,
-                      ),
-                      const SizedBox(height: 24),
-                      PrimaryButton(
-                        text: 'Sign In / Register',
-                        onPressed: () => context.push('/auth-entry'),
-                      ),
-                      const SizedBox(height: 12),
-                      TextButton(
-                        onPressed: () {
-                          ref.read(authProvider.notifier).checkAuthStatus();
-                        },
-                        child: Text(
-                          'Retry Loading',
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+            ? _SignedOutProfileState(
+                onSignIn: () => context.push('/auth-entry'),
+                onRetry: () =>
+                    ref.read(authProvider.notifier).checkAuthStatus(),
               )
             : SingleChildScrollView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(20, 12, 20, 110),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // User Header Card
-                    Card(
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(
-                          color: AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      color: AppColors.cardBackground,
-                      child: Padding(
-                        padding: const EdgeInsets.all(20.0),
-                        child: Column(
-                          children: [
-                            GestureDetector(
-                              onTap: () => context.push('/edit-profile'),
-                              child: Stack(
-                                alignment: Alignment.bottomRight,
-                                children: [
-                                  CircleAvatar(
-                                    radius: 38,
-                                    backgroundColor: AppColors.softForest,
-                                    backgroundImage:
-                                        getProfileImageProvider(user.profilePhoto),
-                                    onBackgroundImageError: (user.profilePhoto != null &&
-                                            user.profilePhoto!.isNotEmpty)
-                                        ? (exception, stackTrace) {}
-                                        : null,
-                                    child: (user.profilePhoto != null &&
-                                            user.profilePhoto!.isNotEmpty)
-                                        ? null
-                                        : const Icon(
-                                            Icons.person_rounded,
-                                            size: 40,
-                                            color: AppColors.primaryForest,
-                                          ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: BoxDecoration(
-                                      color: user.isVerified
-                                          ? AppColors.primaryForest
-                                          : AppColors.darkEmerald,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(color: Colors.white, width: 1.5),
-                                    ),
-                                    child: Icon(
-                                      user.isVerified
-                                          ? Icons.verified_user_rounded
-                                          : Icons.camera_alt_rounded,
-                                      size: 13,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            Wrap(
-                              alignment: WrapAlignment.center,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 8,
-                              runSpacing: 4,
-                              children: [
-                                Text(
-                                  user.name,
-                                  style: AppTypography.screenTitle.copyWith(
-                                    fontSize: 20,
-                                  ),
-                                  textAlign: TextAlign.center,
-                                ),
-                                if (user.isVerified)
-                                  const VerificationBadge(
-                                    isVerified: true,
-                                    label: 'Phone Verified',
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              alignment: WrapAlignment.center,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              spacing: 6,
-                              children: [
-                                Text(
-                                  user.phone,
-                                  style: AppTypography.secondary,
-                                ),
-                                if (user.email.isNotEmpty) ...[
-                                  Text('•', style: AppTypography.secondary),
-                                  Text(
-                                    user.email,
-                                    style: AppTypography.secondary,
-                                  ),
-                                ],
-                              ],
-                            ),
-                            if (user.bio.isNotEmpty) ...[
-                              const SizedBox(height: 10),
-                              Text(
-                                user.bio,
-                                style: AppTypography.bodyMedium.copyWith(
-                                  color: AppColors.textSecondary,
-                                  fontStyle: FontStyle.italic,
-                                ),
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                            const SizedBox(height: 14),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppColors.warmBackground,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Wrap(
-                                alignment: WrapAlignment.spaceAround,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 12,
-                                runSpacing: 8,
-                                children: [
-                                  RatingDisplay(
-                                    rating: user.rating,
-                                    reviewCount: user.totalRides,
-                                  ),
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      const Icon(
-                                        Icons.location_on_outlined,
-                                        size: 16,
-                                        color: AppColors.primaryForest,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        user.city.isNotEmpty
-                                            ? user.city
-                                            : 'Not specified',
-                                        style: AppTypography.bodyMedium
-                                            .copyWith(
-                                              fontWeight: FontWeight.w600,
-                                              color: AppColors.textPrimary,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+                    // 1. Emerald Identity Header
+                    _IdentityHeaderCard(
+                      user: user,
+                      onEditProfile: () => context.push('/edit-profile'),
                     ),
-
-                    const SizedBox(height: 16),
-
-                    // Operational Mode Switcher (For Approved Drivers)
-                    if (user.isDriverEligible)
-                      _buildModeSwitcherCard(context, ref, userModeState),
-
-                    // Driver Verification & Onboarding Card (Adaptive)
-                    _buildDriverStatusBanner(context, user),
-
-                    const SizedBox(height: 16),
-
-                    // Trust & Verification Foundation Card
-                    Card(
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(
-                          color: AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      color: AppColors.cardBackground,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16.0),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.shield_outlined,
-                                  color: AppColors.primaryForest,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    'Trust & Safety Status',
-                                    style: AppTypography.cardTitle,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            _buildVerificationItem(
-                              icon: Icons.phone_android_rounded,
-                              title: 'Phone Number',
-                              subtitle: user.phone,
-                              isCompleted: user.isVerified,
-                              statusText: user.isVerified
-                                  ? 'Verified'
-                                  : 'Pending',
-                            ),
-                            const Divider(color: AppColors.border, height: 16),
-                            _buildVerificationItem(
-                              icon: Icons.email_outlined,
-                              title: 'Email Address',
-                              subtitle: user.email.isNotEmpty
-                                  ? user.email
-                                  : 'Pending registration',
-                              isCompleted: user.email.isNotEmpty,
-                              statusText: user.email.isNotEmpty
-                                  ? 'Registered'
-                                  : 'Pending',
-                            ),
-                            const Divider(color: AppColors.border, height: 16),
-                            _buildVerificationItem(
-                              icon: Icons.directions_car_rounded,
-                              title: 'Driver Eligibility',
-                              subtitle: user.isDriverEligible
-                                  ? 'Eligible to offer shared rides'
-                                  : user.isDriverSubmitted
-                                  ? 'Application pending review'
-                                  : user.isDriverRejected
-                                  ? 'Action required on documents'
-                                  : 'Register driving licence to offer rides',
-                              isCompleted: user.isDriverEligible,
-                              statusText: user.isDriverEligible
-                                  ? 'Eligible Driver'
-                                  : user.isDriverSubmitted
-                                  ? 'In Review'
-                                  : user.isDriverRejected
-                                  ? 'Action Needed'
-                                  : 'Rider Only',
-                            ),
-                            const Divider(color: AppColors.border, height: 16),
-                            _buildVerificationItem(
-                              icon: Icons.badge_outlined,
-                              title: 'Identity Verification',
-                              subtitle: user.isDriverEligible
-                                  ? 'Government driving licence verified'
-                                  : 'Official ID verification via driver onboarding',
-                              isCompleted: user.isDriverEligible,
-                              statusText: user.isDriverEligible
-                                  ? 'Verified'
-                                  : 'Pending',
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Driver Management Section (ONLY shown if Approved Driver)
-                    if (user.isDriverEligible) ...[
-                      _buildSectionTitle('Driver Fleet & Publishing'),
-                      const SizedBox(height: 8),
-                      Card(
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: const BorderSide(
-                            color: AppColors.border,
-                            width: 1,
-                          ),
-                        ),
-                        color: AppColors.cardBackground,
-                        child: Column(
-                          children: [
-                            _buildNavTile(
-                              icon: Icons.directions_car_outlined,
-                              title: 'My Vehicles & Fleet',
-                              subtitle:
-                                  'Manage registered vehicles and seat capacity',
-                              onTap: () => context.push('/vehicles'),
-                            ),
-                            const Divider(color: AppColors.border, height: 1),
-                            _buildNavTile(
-                              icon: Icons.alt_route_rounded,
-                              title: 'My Offered Rides & Requests',
-                              subtitle:
-                                  'Manage passenger booking requests and seats',
-                              onTap: () => context.push('/driver/rides'),
-                            ),
-                            const Divider(color: AppColors.border, height: 1),
-                            _buildNavTile(
-                              icon: Icons.account_balance_wallet_outlined,
-                              title: 'Driver Earnings & Payout',
-                              subtitle: 'Settlement ledger and payout account',
-                              onTap: () => context.push('/driver/payout'),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // Passenger Journeys & Activity Section
-                    _buildSectionTitle('Travel & Activity'),
-                    const SizedBox(height: 8),
-                    Card(
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(
-                          color: AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      color: AppColors.cardBackground,
-                      child: Column(
-                        children: [
-                          _buildNavTile(
-                            icon: Icons.confirmation_number_outlined,
-                            title: 'My Carpool Bookings',
-                            subtitle:
-                                'View active tickets and confirmed boarding passes',
-                            onTap: () => context.push('/passenger/bookings'),
-                          ),
-                          const Divider(color: AppColors.border, height: 1),
-                          _buildNavTile(
-                            icon: Icons.history_rounded,
-                            title: 'Ride History',
-                            subtitle:
-                                'Past completed and cancelled carpool journeys',
-                            onTap: () => context.push('/ride-history'),
-                          ),
-                          const Divider(color: AppColors.border, height: 1),
-                          _buildNavTile(
-                            icon: Icons.star_outline_rounded,
-                            title: 'Reviews & Ratings',
-                            subtitle:
-                                'Community feedback and driver trust score',
-                            onTap: () => context.push('/reviews'),
-                          ),
-                          const Divider(color: AppColors.border, height: 1),
-                          _buildNavTile(
-                            icon: Icons.location_on_outlined,
-                            title: 'Saved Places',
-                            subtitle:
-                                'Home, Work, and frequent pickup locations',
-                            onTap: () => context.push('/saved-places'),
-                          ),
-                          const Divider(color: AppColors.border, height: 1),
-                          _buildNavTile(
-                            icon: Icons.payment_rounded,
-                            title: 'Payment Methods',
-                            subtitle:
-                                'Saved UPI handles and carpool sharing preferences',
-                            onTap: () => context.push('/payment-methods'),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Safety & Personal Information Section
-                    _buildSectionTitle('Safety & Personal Details'),
-                    const SizedBox(height: 8),
-                    Card(
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(
-                          color: AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      color: AppColors.cardBackground,
-                      child: Column(
-                        children: [
-                          _buildNavTile(
-                            icon: Icons.badge_outlined,
-                            title: 'Personal Details & Legal Identity',
-                            subtitle:
-                                'Legal name, verified phone badge, and bio',
-                            onTap: () => context.push('/personal-details'),
-                          ),
-                          const Divider(color: AppColors.border, height: 1),
-                          _buildNavTile(
-                            icon: Icons.person_outline_rounded,
-                            title: 'Edit Profile & Preferences',
-                            subtitle: 'City, Bio, and Travel Preferences',
-                            onTap: () => context.push('/edit-profile'),
-                          ),
-                          const Divider(color: AppColors.border, height: 1),
-                          _buildNavTile(
-                            icon: Icons.shield_outlined,
-                            title: 'Safety Center & SOS Contacts',
-                            subtitle:
-                                'Trust score, verified documents, and SOS hub',
-                            onTap: () => context.push('/safety-center'),
-                          ),
-                          const Divider(color: AppColors.border, height: 1),
-                          _buildNavTile(
-                            icon: Icons.contact_phone_outlined,
-                            title: 'Emergency Contacts',
-                            subtitle:
-                                'Trusted contacts notified during SOS alerts',
-                            onTap: () => context.push('/emergency-contacts'),
-                          ),
-                          const Divider(color: AppColors.border, height: 1),
-                          _buildNavTile(
-                            icon: Icons.lock_outline_rounded,
-                            title: 'Privacy & System Permissions',
-                            subtitle: 'Location, DPDP rights, and diagnostics',
-                            onTap: () => context.push('/privacy-permissions'),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 16),
-
-                    // Preferences & App Security Section
-                    _buildSectionTitle('Preferences & System'),
-                    const SizedBox(height: 8),
-                    Card(
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        side: const BorderSide(
-                          color: AppColors.border,
-                          width: 1,
-                        ),
-                      ),
-                      color: AppColors.cardBackground,
-                      child: Column(
-                        children: [
-                          _buildNavTile(
-                            icon: Icons.settings_outlined,
-                            title: 'Settings',
-                            subtitle:
-                                'Notifications, Privacy, Security and Legal',
-                            onTap: () => context.push('/settings'),
-                          ),
-                          const Divider(color: AppColors.border, height: 1),
-                          _buildNavTile(
-                            icon: Icons.help_outline_rounded,
-                            title: 'Help & Support',
-                            subtitle:
-                                'Safety guidelines and assistance information',
-                            onTap: () => _showHelpDialog(context),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: 24),
-
-                    // Logout Button
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        side: const BorderSide(color: AppColors.mutedRust),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
-                      icon: const Icon(
-                        Icons.logout_rounded,
-                        color: AppColors.mutedRust,
-                        size: 20,
-                      ),
-                      label: Text(
-                        'Log Out',
-                        style: AppTypography.button.copyWith(
-                          color: AppColors.mutedRust,
-                        ),
-                      ),
-                      onPressed: () => _confirmLogout(context, ref),
-                    ),
-
                     const SizedBox(height: 12),
 
-                    // DPDP Account Deletion & Right to Erasure
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        foregroundColor: AppColors.textSecondary,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                    // 2. Conditional Role / Driver Status Banner
+                    _DriverStatusBanner(
+                      user: user,
+                      isDriverMode: userModeState.isDriverMode,
+                      onToggleMode: () => ref
+                          .read(userModeProvider.notifier)
+                          .setOperationalMode(
+                            userModeState.isDriverMode
+                                ? OperationalMode.rider
+                                : OperationalMode.driver,
+                          ),
+                      onOpenOnboarding: () =>
+                          context.push('/driver-onboarding'),
+                    ),
+                    const SizedBox(height: 20),
+
+                    // 3. YOUR ACCOUNT
+                    _SectionLabel(label: 'YOUR ACCOUNT'),
+                    SahyanCard(
+                      padding: EdgeInsets.zero,
+                      hasShadow: false,
+                      child: Column(
+                        children: [
+                          _ProfileRow(
+                            icon: Icons.person_outline_rounded,
+                            title: 'Personal information',
+                            subtitle: user.email.isNotEmpty
+                                ? user.email
+                                : user.phone,
+                            onTap: () => context.push('/personal-details'),
+                          ),
+                          Divider(height: 1, color: tokens.border),
+                          _ProfileRow(
+                            icon: Icons.verified_user_outlined,
+                            title: 'Verification & trust',
+                            subtitle: user.isDriverEligible
+                                ? 'Licence: ${_maskLicence(user.licenseNumber)}'
+                                : (user.isVerified
+                                      ? 'Phone verified'
+                                      : 'Verify your identity'),
+                            onTap: () => context.push('/driver-onboarding'),
+                          ),
+                          Divider(height: 1, color: tokens.border),
+                          _ProfileRow(
+                            icon: Icons.confirmation_number_outlined,
+                            title: 'My journeys',
+                            subtitle: 'Active bookings and ride history',
+                            onTap: () => context.push('/passenger/bookings'),
+                          ),
+                          Divider(height: 1, color: tokens.border),
+                          _ProfileRow(
+                            icon: Icons.history_rounded,
+                            title: 'Ride history & reviews',
+                            onTap: () => context.push('/ride-history'),
+                          ),
+                          Divider(height: 1, color: tokens.border),
+                          _ProfileRow(
+                            icon: Icons.bookmark_border_rounded,
+                            title: 'Saved places & payments',
+                            onTap: () => context.push('/saved-places'),
+                          ),
+                        ],
                       ),
-                      icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                      label: Text(
-                        'Delete Account & Erase Personal Data (DPDP Act)',
-                        style: AppTypography.caption.copyWith(
-                          color: AppColors.textSecondary,
-                          decoration: TextDecoration.underline,
-                        ),
-                      ),
-                      onPressed: () => _showDeleteAccountDialog(context, ref),
                     ),
 
-                    const SizedBox(height: 24),
+                    // 4. DRIVING (Conditional for approved or in-progress drivers)
+                    if (user.isDriverEligible ||
+                        user.isDriverSubmitted ||
+                        user.isDriverRejected) ...[
+                      const SizedBox(height: 20),
+                      _SectionLabel(label: 'DRIVING'),
+                      SahyanCard(
+                        padding: EdgeInsets.zero,
+                        hasShadow: false,
+                        child: Column(
+                          children: [
+                            _ProfileRow(
+                              icon: Icons.directions_car_outlined,
+                              title: 'My vehicles',
+                              onTap: () => context.push('/vehicles'),
+                            ),
+                            Divider(height: 1, color: tokens.border),
+                            _ProfileRow(
+                              icon: Icons.route_outlined,
+                              title: 'Published rides',
+                              onTap: () => context.push('/driver/rides'),
+                            ),
+                            Divider(height: 1, color: tokens.border),
+                            _ProfileRow(
+                              icon: Icons.account_balance_wallet_outlined,
+                              title: 'Contribution payouts',
+                              onTap: () => context.push('/driver/payout'),
+                            ),
+                            Divider(height: 1, color: tokens.border),
+                            _ProfileRow(
+                              icon: Icons.badge_outlined,
+                              title: 'Driver eligibility details',
+                              subtitle:
+                                  'Licence: ${_maskLicence(user.licenseNumber)}',
+                              onTap: () => context.push('/driver-onboarding'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // 5. PREFERENCES
+                    const SizedBox(height: 20),
+                    _SectionLabel(label: 'PREFERENCES'),
+                    SahyanCard(
+                      padding: EdgeInsets.zero,
+                      hasShadow: false,
+                      child: Column(
+                        children: [
+                          _ProfileRow(
+                            icon: Icons.palette_outlined,
+                            title: 'Appearance',
+                            subtitle: themeModeLabel,
+                            onTap: () => context.push('/settings/appearance'),
+                          ),
+                          Divider(height: 1, color: tokens.border),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.translate_rounded,
+                                  size: 20,
+                                  color: accent,
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Text(
+                                    context.l10n.preferredLanguage,
+                                    style: AppTypography.bodyMedium.copyWith(
+                                      color: tokens.ink,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const SahyanLanguageSelector(),
+                              ],
+                            ),
+                          ),
+                          Divider(height: 1, color: tokens.border),
+                          _ProfileRow(
+                            icon: Icons.notifications_none_rounded,
+                            title: 'Notifications',
+                            onTap: () => context.push('/settings'),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // 6. SUPPORT & SAFETY
+                    const SizedBox(height: 20),
+                    _SectionLabel(label: 'SUPPORT & SAFETY'),
+                    SahyanCard(
+                      padding: EdgeInsets.zero,
+                      hasShadow: false,
+                      child: Column(
+                        children: [
+                          _ProfileRow(
+                            icon: Icons.shield_outlined,
+                            title: 'Safety center',
+                            onTap: () => context.push('/safety-center'),
+                          ),
+                          Divider(height: 1, color: tokens.border),
+                          _ProfileRow(
+                            icon: Icons.contact_phone_outlined,
+                            title: 'Emergency contacts',
+                            onTap: () => context.push('/emergency-contacts'),
+                          ),
+                          Divider(height: 1, color: tokens.border),
+                          _ProfileRow(
+                            icon: Icons.support_agent_outlined,
+                            title: 'Help & support',
+                            onTap: () => context.push('/help-support'),
+                          ),
+                          Divider(height: 1, color: tokens.border),
+                          _ProfileRow(
+                            icon: Icons.lock_outline_rounded,
+                            title: 'Privacy & security',
+                            onTap: () => context.push('/privacy-permissions'),
+                          ),
+                          Divider(height: 1, color: tokens.border),
+                          _ProfileRow(
+                            icon: Icons.star_outline_rounded,
+                            title: 'Reviews & ratings',
+                            onTap: () => context.push('/reviews'),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // 7. ACCOUNT ACTIONS
+                    const SizedBox(height: 20),
+                    SahyanCard(
+                      padding: EdgeInsets.zero,
+                      hasShadow: false,
+                      child: Column(
+                        children: [
+                          _ProfileRow(
+                            icon: Icons.logout_rounded,
+                            title: 'Sign out',
+                            iconColor: tokens.errorText,
+                            titleColor: tokens.errorText,
+                            showChevron: false,
+                            onTap: () => SahyanLogoutBottomSheet.show(context),
+                          ),
+                          Divider(height: 1, color: tokens.border),
+                          _ProfileRow(
+                            icon: Icons.delete_outline_rounded,
+                            title: 'Delete account',
+                            iconColor: tokens.muted,
+                            titleColor: tokens.muted,
+                            showChevron: false,
+                            onTap: () => _showDeleteAccountDialog(context, ref),
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -614,501 +313,19 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSectionTitle(String title) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Text(
-        title,
-        style: AppTypography.caption.copyWith(
-          fontWeight: FontWeight.w700,
-          color: AppColors.textSecondary,
-          letterSpacing: 0.5,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildModeSwitcherCard(
-    BuildContext context,
-    WidgetRef ref,
-    UserModeState modeState,
-  ) {
-    final isDriver = modeState.isDriverMode;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color:
-                  isDriver ? AppColors.softForest : AppColors.warmBackground,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              isDriver
-                  ? Icons.directions_car_rounded
-                  : Icons.person_outline_rounded,
-              color:
-                  isDriver
-                      ? AppColors.primaryForest
-                      : AppColors.textSecondary,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  isDriver ? 'Active Driver Mode' : 'Passenger Mode',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.bodyMedium.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  isDriver
-                      ? 'Publishing and managing rides'
-                      : 'Searching and booking seats',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Switch(
-            value: isDriver,
-            activeThumbColor: AppColors.primaryForest,
-            onChanged: (val) {
-              ref
-                  .read(userModeProvider.notifier)
-                  .setOperationalMode(
-                    val ? OperationalMode.driver : OperationalMode.rider,
-                  );
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildDriverStatusBanner(BuildContext context, UserModel user) {
-    if (user.isDriverEligible) {
-      return Container(
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.softForest,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: AppColors.primaryForest.withValues(alpha: 0.3),
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.verified_user_rounded,
-                color: AppColors.primaryForest,
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Approved Driver Account',
-                    style: AppTypography.bodyMedium.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.deepForest,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    user.licenseNumber.isNotEmpty
-                        ? 'Licence: ${user.licenseNumber}'
-                        : 'Authorised to publish shared routes',
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.primaryForest,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: () => context.push('/driver-onboarding'),
-              child: const Text('Details'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (user.isDriverSubmitted) {
-      return Container(
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFFBEB),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFED7AA)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: Color(0xFFFFF7ED),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.hourglass_top_rounded,
-                color: Color(0xFFC2410C),
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Driver Application In Review',
-                    style: AppTypography.bodyMedium.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF9A3412),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Documents submitted (24-48 hrs)',
-                    style: AppTypography.caption.copyWith(
-                      color: const Color(0xFFC2410C),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: () => context.push('/driver-onboarding'),
-              child: const Text('Status'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    if (user.isDriverRejected) {
-      return Container(
-        margin: const EdgeInsets.only(top: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFEF2F2),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFCA5A5)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: const BoxDecoration(
-                color: Color(0xFFFEE2E2),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.error_outline_rounded,
-                color: Color(0xFFDC2626),
-                size: 22,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Action Required on Driver Profile',
-                    style: AppTypography.bodyMedium.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: const Color(0xFF991B1B),
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    user.rejectionReason.isNotEmpty
-                        ? user.rejectionReason
-                        : 'Document criteria not met',
-                    style: AppTypography.caption.copyWith(
-                      color: const Color(0xFFDC2626),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: () => context.push('/driver-onboarding'),
-              child: const Text('Fix'),
-            ),
-          ],
-        ),
-      );
-    }
-
-    // not_started or in_progress (Pure Passenger)
-    return Container(
-      margin: const EdgeInsets.only(top: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: const BoxDecoration(
-              color: AppColors.softForest,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.directions_car_outlined,
-              color: AppColors.primaryForest,
-              size: 22,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Earn by Sharing Empty Seats',
-                  style: AppTypography.bodyMedium.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.deepForest,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Become a verified Sahyān driver',
-                  style: AppTypography.caption.copyWith(
-                    color: AppColors.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primaryForest,
-              foregroundColor: Colors.white,
-              minimumSize: const Size(64, 36),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: () => context.push('/driver-onboarding'),
-            child: const Text('Apply'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildVerificationItem({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required bool isCompleted,
-    required String statusText,
-    bool isInfoOnly = false,
-  }) {
-    return Row(
-      children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: isCompleted
-                ? AppColors.softForest
-                : isInfoOnly
-                ? AppColors.warmBackground
-                : AppColors.warmBackground,
-            shape: BoxShape.circle,
-          ),
-          child: Icon(
-            icon,
-            size: 18,
-            color: isCompleted
-                ? AppColors.primaryForest
-                : isInfoOnly
-                ? AppColors.textSecondary
-                : AppColors.textSecondary,
-          ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: AppTypography.bodyLarge.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              Text(
-                subtitle,
-                style: AppTypography.secondary.copyWith(fontSize: 12),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            color: isInfoOnly
-                ? AppColors.warmBackground
-                : isCompleted
-                ? AppColors.softForest
-                : AppColors.warmBackground,
-            borderRadius: BorderRadius.circular(6),
-            border: Border.all(
-              color: isInfoOnly
-                  ? AppColors.border
-                  : isCompleted
-                  ? AppColors.primaryForest.withValues(alpha: 0.3)
-                  : AppColors.border,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (isCompleted) ...[
-                const Icon(
-                  Icons.check_circle_rounded,
-                  size: 14,
-                  color: AppColors.primaryForest,
-                ),
-                const SizedBox(width: 4),
-              ],
-              Text(
-                statusText,
-                style: AppTypography.caption.copyWith(
-                  color: isCompleted
-                      ? AppColors.primaryForest
-                      : AppColors.textSecondary,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildNavTile({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      leading: Container(
-        width: 40,
-        height: 40,
-        decoration: BoxDecoration(
-          color: AppColors.softForest,
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Icon(icon, color: AppColors.primaryForest, size: 22),
-      ),
-      title: Text(
-        title,
-        style: AppTypography.bodyLarge.copyWith(fontWeight: FontWeight.w600),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: AppTypography.secondary.copyWith(fontSize: 12),
-      ),
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: AppColors.textSecondary,
-      ),
-      onTap: onTap,
-    );
-  }
-
-  void _showHelpDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Help & Support', style: AppTypography.cardTitle),
-        content: Text(
-          'For assistance during your journey, use the Emergency Contacts section to notify your trusted safety circle. Additional customer support channels and route assistance guides will be available in upcoming releases.',
-          style: AppTypography.bodyMedium,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(
-              'OK',
-              style: AppTypography.button.copyWith(
-                color: AppColors.primaryForest,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _confirmLogout(BuildContext context, WidgetRef ref) {
-    SahyanLogoutBottomSheet.show(context);
-  }
-
   void _showDeleteAccountDialog(BuildContext context, WidgetRef ref) {
+    final tokens = context.sahyanTokens;
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: Text('Delete Account & Erase Data', style: AppTypography.cardTitle),
+        title: Text(
+          'Delete Account & Erase Data',
+          style: AppTypography.cardTitle.copyWith(color: tokens.ink),
+        ),
         content: Text(
           'In compliance with the Digital Personal Data Protection (DPDP) Act, this action permanently anonymizes your personal information, contact records, vehicle registrations, and account credentials. This action cannot be reversed.',
-          style: AppTypography.bodyMedium,
+          style: AppTypography.bodyMedium.copyWith(color: tokens.muted),
         ),
         actions: [
           TextButton(
@@ -1117,7 +334,7 @@ class ProfileScreen extends ConsumerWidget {
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.mutedRust,
+              backgroundColor: AppColors.error,
               foregroundColor: Colors.white,
             ),
             onPressed: () async {
@@ -1132,15 +349,15 @@ class ProfileScreen extends ConsumerWidget {
                       content: Text(
                         'Account personal data successfully erased and anonymized.',
                       ),
-                      backgroundColor: AppColors.primaryForest,
                     ),
                   );
                   context.go('/auth-entry');
                 } else {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Failed to delete account. Try again later.'),
-                      backgroundColor: AppColors.mutedRust,
+                      content: Text(
+                        'Failed to delete account. Try again later.',
+                      ),
                     ),
                   );
                 }
@@ -1149,6 +366,416 @@ class ProfileScreen extends ConsumerWidget {
             child: const Text('Erase & Delete'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _IdentityHeaderCard extends StatelessWidget {
+  final UserModel user;
+  final VoidCallback onEditProfile;
+
+  const _IdentityHeaderCard({required this.user, required this.onEditProfile});
+
+  @override
+  Widget build(BuildContext context) {
+    final verificationText = user.isDriverEligible
+        ? 'Approved driver'
+        : user.isDriverSubmitted
+        ? 'Driver application pending'
+        : user.isVerified
+        ? 'Phone verified'
+        : 'Account active';
+
+    final ratingText = user.rating > 0
+        ? user.rating.toStringAsFixed(1)
+        : 'Not rated';
+    final tripsText = user.totalRides > 0 ? '${user.totalRides}' : '—';
+    final roleText = user.isDriverEligible ? 'Driver' : 'Passenger';
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.brand,
+        borderRadius: BorderRadius.circular(AppRadii.lg),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              SahyanAvatar(
+                name: user.name,
+                imageUrl: user.profilePhoto,
+                radius: 26,
+                backgroundColor: AppColors.softMint,
+                foregroundColor: AppColors.ink,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      user.name,
+                      style: AppTypography.cardTitle.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.white,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      user.city.isNotEmpty ? user.city : 'Gujarat, India',
+                      style: AppTypography.caption.copyWith(
+                        color: AppColors.softMint,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Edit Profile',
+                onPressed: onEditProfile,
+                icon: const Icon(
+                  Icons.edit_outlined,
+                  color: AppColors.white,
+                  size: 20,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Icon(
+                Icons.verified_outlined,
+                size: 16,
+                color: AppColors.softMint,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                verificationText,
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Divider(height: 1, color: AppColors.white.withValues(alpha: 0.18)),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _HeaderMetric(value: tripsText, label: 'Trips'),
+              ),
+              Expanded(
+                child: _HeaderMetric(value: ratingText, label: 'Rating'),
+              ),
+              Expanded(
+                child: _HeaderMetric(value: roleText, label: 'Role'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeaderMetric extends StatelessWidget {
+  final String value;
+  final String label;
+
+  const _HeaderMetric({required this.value, required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: AppTypography.cardTitle.copyWith(
+            color: AppColors.white,
+            fontWeight: FontWeight.w700,
+            fontSize: 15,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: AppTypography.caption.copyWith(
+            color: AppColors.softMint,
+            fontSize: 11,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _DriverStatusBanner extends StatelessWidget {
+  final UserModel user;
+  final bool isDriverMode;
+  final VoidCallback onToggleMode;
+  final VoidCallback onOpenOnboarding;
+
+  const _DriverStatusBanner({
+    required this.user,
+    required this.isDriverMode,
+    required this.onToggleMode,
+    required this.onOpenOnboarding,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final accent = isDark ? tokens.mint : tokens.brand;
+    final bg = isDark ? tokens.surfaceHigh : AppColors.lightElevated;
+
+    if (user.isDriverEligible) {
+      return SahyanCard(
+        backgroundColor: bg,
+        hasShadow: false,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        onTap: onToggleMode,
+        child: Row(
+          children: [
+            Icon(Icons.directions_car_rounded, color: accent, size: 22),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Journey mode',
+                    style: AppTypography.cardTitle.copyWith(
+                      fontSize: 14,
+                      color: tokens.ink,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    isDriverMode
+                        ? 'Driver mode active · Switch to Passenger'
+                        : 'Passenger mode active · Switch to Driver',
+                    style: AppTypography.caption.copyWith(color: tokens.muted),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.swap_horiz_rounded, color: accent, size: 22),
+          ],
+        ),
+      );
+    }
+
+    final title = user.isDriverSubmitted
+        ? 'Driver verification pending'
+        : user.isDriverRejected
+        ? 'Driver application needs review'
+        : 'Become a driver';
+    final subtitle = user.isDriverSubmitted
+        ? 'Your licence and vehicle documents are under review'
+        : user.isDriverRejected
+        ? (user.rejectionReason.isNotEmpty
+              ? user.rejectionReason
+              : 'Tap to update and resubmit documents')
+        : 'Share seats, split travel costs';
+
+    return SahyanCard(
+      backgroundColor: bg,
+      hasShadow: false,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      onTap: onOpenOnboarding,
+      child: Row(
+        children: [
+          Icon(Icons.directions_car_outlined, color: accent, size: 22),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: AppTypography.cardTitle.copyWith(
+                    fontSize: 14,
+                    color: tokens.ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: AppTypography.caption.copyWith(color: tokens.muted),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right_rounded, color: tokens.muted),
+        ],
+      ),
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  final String label;
+
+  const _SectionLabel({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.sahyanTokens;
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, bottom: 8),
+      child: Text(
+        label,
+        style: AppTypography.caption.copyWith(
+          color: tokens.muted,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.7,
+          fontSize: 11,
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final VoidCallback onTap;
+  final Color? iconColor;
+  final Color? titleColor;
+  final bool showChevron;
+
+  const _ProfileRow({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    required this.onTap,
+    this.iconColor,
+    this.titleColor,
+    this.showChevron = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final accent = isDark ? tokens.mint : tokens.brand;
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: iconColor ?? accent),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTypography.bodyMedium.copyWith(
+                      color: titleColor ?? tokens.ink,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (subtitle != null && subtitle!.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle!,
+                      style: AppTypography.caption.copyWith(
+                        color: tokens.muted,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (showChevron)
+              Icon(Icons.chevron_right_rounded, color: tokens.muted, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SignedOutProfileState extends StatelessWidget {
+  final VoidCallback onSignIn;
+  final VoidCallback onRetry;
+
+  const _SignedOutProfileState({required this.onSignIn, required this.onRetry});
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final accent = isDark ? tokens.mint : tokens.brand;
+
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: isDark ? tokens.surfaceHigh : AppColors.lightElevated,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.account_circle_outlined,
+                size: 40,
+                color: accent,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Sign in to view your profile',
+              style: AppTypography.screenTitle.copyWith(
+                fontSize: 20,
+                color: tokens.ink,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Access your bookings, vehicles, safety contacts, and appearance settings.',
+              style: AppTypography.secondary.copyWith(color: tokens.muted),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            SahyanButton(text: 'Sign In / Register', onPressed: onSignIn),
+            const SizedBox(height: AppSpacing.sm),
+            TextButton(
+              onPressed: onRetry,
+              child: Text(
+                'Retry Loading',
+                style: AppTypography.caption.copyWith(
+                  color: tokens.muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

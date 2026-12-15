@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart' as fmap;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart' as ll;
-import 'package:sahyan/app/theme/app_colors.dart';
 import 'package:sahyan/app/theme/app_radii.dart';
 import 'package:sahyan/app/theme/app_spacing.dart';
+import 'package:sahyan/app/theme/app_theme.dart';
 import 'package:sahyan/app/theme/app_typography.dart';
 import 'package:sahyan/core/services/route_service.dart';
 import 'package:sahyan/core/widgets/sahyan_button.dart';
@@ -34,7 +35,8 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
   String _selectedSort = 'Best Match';
   double _corridorRadius = 30.0;
   List<ll.LatLng> _corridorPolylinePoints = [];
-  bool _isFetchingCorridorPolyline = false;
+  fmap.MapController? _mapController;
+  final _resultsSheetController = DraggableScrollableController();
   String _lastFetchedRouteKey = '';
 
   @override
@@ -43,159 +45,53 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     _corridorRadius = ref.read(rideSearchQueryProvider).maxPickupDistanceKm;
   }
 
+  @override
+  void dispose() {
+    _resultsSheetController.dispose();
+    super.dispose();
+  }
+
   void _fetchCorridorPolylineIfNeeded(
     LocationModel origin,
     LocationModel destination,
   ) {
     final routeKey =
         '${origin.latitude},${origin.longitude}->${destination.latitude},${destination.longitude}';
-    if (_lastFetchedRouteKey == routeKey || _isFetchingCorridorPolyline) return;
+    if (_lastFetchedRouteKey == routeKey) return;
     if (origin.latitude == 0.0 && origin.longitude == 0.0) return;
     if (destination.latitude == 0.0 && destination.longitude == 0.0) return;
 
     _lastFetchedRouteKey = routeKey;
-    _isFetchingCorridorPolyline = true;
-    RouteService.fetchRealRoadPolyline(
-      origin: origin,
-      destination: destination,
-    ).then((res) {
-      if (mounted && res.points.isNotEmpty) {
-        setState(() {
-          _corridorPolylinePoints = res.points;
-        });
-      }
-    }).catchError((_) {}).whenComplete(() {
-      _isFetchingCorridorPolyline = false;
-    });
+    _corridorPolylinePoints = [];
+
+    RouteService.fetchRealRoadPolyline(origin: origin, destination: destination)
+        .then((res) {
+          if (mounted &&
+              _lastFetchedRouteKey == routeKey &&
+              res.points.isNotEmpty) {
+            setState(() {
+              _corridorPolylinePoints = res.points;
+            });
+          }
+        })
+        .catchError((_) {});
   }
 
   LocationModel _resolveLocation(
-    LocationModel? loc,
+    LocationModel? location,
     String text,
     bool isOrigin,
   ) {
-    if (loc != null && (loc.latitude != 0 || loc.longitude != 0)) {
-      return loc;
+    if (location != null &&
+        location.name == text &&
+        (location.latitude != 0 || location.longitude != 0)) {
+      return location;
     }
-    final lower = text.toLowerCase();
-    if (lower.contains('kalawad') || lower.contains('rajkot')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Kalawad Road, Rajkot',
-        latitude: 22.2837,
-        longitude: 70.7684,
-      );
-    }
-    if (lower.contains('sg highway') || lower.contains('ahmedabad')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'SG Highway, Ahmedabad',
-        latitude: 23.0300,
-        longitude: 72.5075,
-      );
-    }
-    if (lower.contains('madhapar')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Madhapar Chowk, Rajkot',
-        latitude: 22.3168,
-        longitude: 70.7836,
-      );
-    }
-    if (lower.contains('dhrol')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Dhrol',
-        latitude: 22.5645,
-        longitude: 70.4147,
-      );
-    }
-    if (lower.contains('digjam') || lower.contains('jamnagar')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Digjam Circle, Jamnagar',
-        latitude: 22.4647,
-        longitude: 70.0712,
-      );
-    }
-    if (lower.contains('trikon baug')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Trikon Baug, Rajkot',
-        latitude: 22.3000,
-        longitude: 70.8022,
-      );
-    }
-    if (lower.contains('aiims') || lower.contains('khandheri')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'AIIMS Rajkot / Khandheri',
-        latitude: 22.3850,
-        longitude: 70.7420,
-      );
-    }
-    if (lower.contains('bopal')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Bopal, Ahmedabad',
-        latitude: 23.0350,
-        longitude: 72.4650,
-      );
-    }
-    if (lower.contains('gift') || lower.contains('gandhinagar')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'GIFT City, Gandhinagar',
-        latitude: 23.1600,
-        longitude: 72.6840,
-      );
-    }
-    if (lower.contains('prahlad')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Prahlad Nagar, Ahmedabad',
-        latitude: 23.0125,
-        longitude: 72.5100,
-      );
-    }
-    if (lower.contains('alkapuri') || lower.contains('vadodara')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Alkapuri, Vadodara',
-        latitude: 22.3100,
-        longitude: 73.1800,
-      );
-    }
-    if (lower.contains('majura') || lower.contains('surat')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Majura Gate, Surat',
-        latitude: 21.1800,
-        longitude: 72.8200,
-      );
-    }
-    if (lower.contains('bhuj') || lower.contains('jubilee')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Jubilee Ground, Bhuj',
-        latitude: 23.2420,
-        longitude: 69.6669,
-      );
-    }
-    if (lower.contains('gandhidham')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Gandhidham',
-        latitude: 23.0753,
-        longitude: 70.1337,
-      );
-    }
-    if (lower.contains('geeta mandir')) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Geeta Mandir, Ahmedabad',
-        latitude: 23.0135,
-        longitude: 72.5890,
-      );
-    }
-    if (isOrigin) {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Ahmedabad',
-        latitude: 23.0225,
-        longitude: 72.5714,
-      );
-    } else {
-      return LocationModel.fromCoordinates(
-        name: text.isNotEmpty ? text : 'Rajkot',
-        latitude: 22.3039,
-        longitude: 70.8022,
-      );
-    }
+    return LocationModel.fromCoordinates(
+      name: text.isEmpty ? (isOrigin ? 'Any pickup' : 'Any destination') : text,
+      latitude: 0,
+      longitude: 0,
+    );
   }
 
   Widget _buildMapActionButton({
@@ -203,8 +99,10 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     required String tooltip,
     required VoidCallback onTap,
   }) {
+    final tokens = context.sahyanTokens;
+    final primaryAccent = context.isDark ? tokens.mint : tokens.brand;
     return Material(
-      color: AppColors.white,
+      color: tokens.card,
       shape: const CircleBorder(),
       elevation: 2,
       shadowColor: Colors.black.withValues(alpha: 0.2),
@@ -215,11 +113,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
           message: tooltip,
           child: Padding(
             padding: const EdgeInsets.all(10),
-            child: Icon(
-              icon,
-              size: 20,
-              color: AppColors.deepEmerald,
-            ),
+            child: Icon(icon, size: 20, color: primaryAccent),
           ),
         ),
       ),
@@ -227,13 +121,14 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
   }
 
   Widget _buildDragHandle() {
+    final tokens = context.sahyanTokens;
     return Center(
       child: Container(
         width: 44,
         height: 4.5,
         margin: const EdgeInsets.only(top: 8, bottom: 8),
         decoration: BoxDecoration(
-          color: AppColors.border,
+          color: tokens.border,
           borderRadius: BorderRadius.circular(2.5),
         ),
       ),
@@ -245,6 +140,8 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
     LocationModel destination,
     RideSearchQuery query,
   ) {
+    final tokens = context.sahyanTokens;
+    final primaryAccent = context.isDark ? tokens.mint : tokens.brand;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: Row(
@@ -252,8 +149,8 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
           Container(
             width: 8,
             height: 8,
-            decoration: const BoxDecoration(
-              color: AppColors.deepEmerald,
+            decoration: BoxDecoration(
+              color: primaryAccent,
               shape: BoxShape.circle,
             ),
           ),
@@ -264,7 +161,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
               style: AppTypography.cardTitle.copyWith(
                 fontWeight: FontWeight.w700,
                 fontSize: 14,
-                color: AppColors.primaryText,
+                color: tokens.ink,
               ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
@@ -276,65 +173,64 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
   }
 
   Widget _buildQuickFilterChips() {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final primaryAccent = isDark ? tokens.mint : tokens.brand;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       physics: const BouncingScrollPhysics(),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Row(
-        children: [
-          'All',
-          'Earliest',
-          'Lowest Fare',
-          'AC',
-          'Verified Driver',
-        ].map((filterLabel) {
-          final isSelected = _selectedQuickFilter == filterLabel;
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(filterLabel),
-              selected: isSelected,
-              selectedColor: AppColors.deepEmerald,
-              backgroundColor: AppColors.white,
-              labelStyle: AppTypography.caption.copyWith(
-                color: isSelected ? AppColors.white : AppColors.primaryText,
-                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-              ),
-              side: BorderSide(
-                color: isSelected ? AppColors.deepEmerald : AppColors.border,
-                width: 0.8,
-              ),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadii.full),
-              ),
-              onSelected: (_) {
-                setState(() => _selectedQuickFilter = filterLabel);
-              },
-            ),
-          );
-        }).toList(),
+        children: ['All', 'Earliest', 'Lowest Fare', 'AC', 'Verified Driver']
+            .map((filterLabel) {
+              final isSelected = _selectedQuickFilter == filterLabel;
+              return Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: ChoiceChip(
+                  label: Text(filterLabel),
+                  selected: isSelected,
+                  selectedColor: primaryAccent,
+                  backgroundColor: tokens.card,
+                  labelStyle: AppTypography.caption.copyWith(
+                    color: isSelected
+                        ? (isDark ? AppColors.ink : AppColors.white)
+                        : tokens.ink,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                  side: BorderSide(
+                    color: isSelected ? primaryAccent : tokens.border,
+                    width: 0.8,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppRadii.full),
+                  ),
+                  onSelected: (_) {
+                    setState(() => _selectedQuickFilter = filterLabel);
+                  },
+                ),
+              );
+            })
+            .toList(),
       ),
     );
   }
 
   Widget _buildRadarCorridorSliderCard(RideSearchQuery query) {
+    final tokens = context.sahyanTokens;
+    final primaryAccent = context.isDark ? tokens.mint : tokens.brand;
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppColors.lightSurface,
+        color: tokens.canvas,
         borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.border),
+        border: Border.all(color: tokens.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.radar_rounded,
-                color: AppColors.deepEmerald,
-                size: 20,
-              ),
+              Icon(Icons.radar_rounded, color: primaryAccent, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -342,6 +238,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                   style: AppTypography.cardTitle.copyWith(
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
+                    color: tokens.ink,
                   ),
                 ),
               ),
@@ -349,11 +246,11 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                 onTap: () {
                   final next = (_corridorRadius + 20.0).clamp(10.0, 100.0);
                   setState(() => _corridorRadius = next);
-                  ref.read(rideSearchQueryProvider.notifier).state =
-                      query.copyWith(
-                    maxPickupDistanceKm: next,
-                    maxDropDistanceKm: next,
-                  );
+                  ref.read(rideSearchQueryProvider.notifier).state = query
+                      .copyWith(
+                        maxPickupDistanceKm: next,
+                        maxDropDistanceKm: next,
+                      );
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(
@@ -361,13 +258,13 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: AppColors.softMint.withValues(alpha: 0.35),
+                    color: tokens.surfaceHigh,
                     borderRadius: BorderRadius.circular(AppRadii.full),
                   ),
                   child: Text(
                     '+20 km Expansion',
                     style: AppTypography.caption.copyWith(
-                      color: AppColors.deepEmerald,
+                      color: primaryAccent,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
@@ -378,10 +275,10 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
           const SizedBox(height: 8),
           SliderTheme(
             data: SliderTheme.of(context).copyWith(
-              activeTrackColor: AppColors.deepEmerald,
-              thumbColor: AppColors.deepEmerald,
-              inactiveTrackColor: AppColors.border,
-              overlayColor: AppColors.deepEmerald.withValues(alpha: 0.15),
+              activeTrackColor: primaryAccent,
+              thumbColor: primaryAccent,
+              inactiveTrackColor: tokens.border,
+              overlayColor: primaryAccent.withValues(alpha: 0.15),
             ),
             child: Slider(
               value: _corridorRadius.clamp(10.0, 100.0),
@@ -393,11 +290,8 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                 setState(() => _corridorRadius = val);
               },
               onChangeEnd: (val) {
-                ref.read(rideSearchQueryProvider.notifier).state =
-                    query.copyWith(
-                  maxPickupDistanceKm: val,
-                  maxDropDistanceKm: val,
-                );
+                ref.read(rideSearchQueryProvider.notifier).state = query
+                    .copyWith(maxPickupDistanceKm: val, maxDropDistanceKm: val);
               },
             ),
           ),
@@ -406,15 +300,11 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
             children: [
               Text(
                 '10 km (Exact)',
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.mutedText,
-                ),
+                style: AppTypography.caption.copyWith(color: tokens.muted),
               ),
               Text(
                 '100 km (Wide Corridor)',
-                style: AppTypography.caption.copyWith(
-                  color: AppColors.mutedText,
-                ),
+                style: AppTypography.caption.copyWith(color: tokens.muted),
               ),
             ],
           ),
@@ -426,10 +316,16 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
   @override
   Widget build(BuildContext context) {
     final query = ref.watch(rideSearchQueryProvider);
+    ref.listen<RideSearchQuery>(rideSearchQueryProvider, (previous, next) {
+      if (previous?.maxPickupDistanceKm != next.maxPickupDistanceKm) {
+        setState(() => _corridorRadius = next.maxPickupDistanceKm);
+      }
+    });
     final searchResultsAsync = ref.watch(searchRidesProvider);
     final formattedDate = DateFormat('dd MMM yyyy').format(query.date);
 
-    final hasCustomFilters = query.maxPickupDistanceKm != 30.0 ||
+    final hasCustomFilters =
+        query.maxPickupDistanceKm != 30.0 ||
         query.timeWindowHours != 4 ||
         query.seats != 1;
 
@@ -444,18 +340,17 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
       false,
     );
 
+    final tokens = context.sahyanTokens;
+    final primaryAccent = context.isDark ? tokens.mint : tokens.brand;
+
     return Scaffold(
-      backgroundColor: AppColors.lightSurface,
+      backgroundColor: tokens.canvas,
       appBar: AppBar(
-        backgroundColor: AppColors.lightSurface,
+        backgroundColor: tokens.canvas,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new,
-            size: 20,
-            color: AppColors.primaryText,
-          ),
+          icon: Icon(Icons.arrow_back_ios_new, size: 20, color: tokens.ink),
           onPressed: () {
             if (context.canPop()) {
               context.pop();
@@ -471,33 +366,31 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
               children: [
                 Flexible(
                   child: Text(
-                    query.origin.isNotEmpty ? query.origin : 'Anywhere',
+                    effectiveOrigin.name,
                     style: AppTypography.sectionHeader.copyWith(
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
-                      color: AppColors.primaryText,
+                      color: tokens.ink,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 4),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Icon(
                     Icons.arrow_forward_rounded,
                     size: 14,
-                    color: AppColors.deepEmerald,
+                    color: primaryAccent,
                   ),
                 ),
                 Flexible(
                   child: Text(
-                    query.destination.isNotEmpty
-                        ? query.destination
-                        : 'Anywhere',
+                    effectiveDestination.name,
                     style: AppTypography.sectionHeader.copyWith(
                       fontWeight: FontWeight.w700,
                       fontSize: 16,
-                      color: AppColors.primaryText,
+                      color: tokens.ink,
                     ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -509,7 +402,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
             Text(
               '$formattedDate • ${query.seats} Seat${query.seats > 1 ? 's' : ''}',
               style: AppTypography.caption.copyWith(
-                color: AppColors.mutedText,
+                color: tokens.muted,
                 fontWeight: FontWeight.w500,
               ),
               maxLines: 1,
@@ -525,15 +418,13 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
               alignment: Alignment.center,
               children: [
                 Material(
-                  color: hasCustomFilters
-                      ? AppColors.softMint.withValues(alpha: 0.3)
-                      : AppColors.white,
+                  color: hasCustomFilters ? tokens.surfaceHigh : tokens.card,
                   shape: const CircleBorder(),
                   elevation: 0.5,
                   child: IconButton(
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.tune_rounded,
-                      color: AppColors.deepEmerald,
+                      color: primaryAccent,
                       size: 20,
                     ),
                     tooltip: 'Filter Search',
@@ -541,7 +432,7 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
                       showModalBottomSheet(
                         context: context,
                         isScrollControlled: true,
-                        backgroundColor: AppColors.white,
+                        backgroundColor: tokens.card,
                         shape: const RoundedRectangleBorder(
                           borderRadius: BorderRadius.vertical(
                             top: Radius.circular(AppRadii.lg),
@@ -579,13 +470,16 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
             stopovers = firstRide.stopovers;
             final encoded = firstRide.route?.encodedPolyline;
             if (encoded != null && encoded.isNotEmpty) {
-              polylinePoints = RouteService.decodePolyline(encoded)
-                  .map((p) => ll.LatLng(p.latitude, p.longitude))
-                  .toList();
+              polylinePoints = RouteService.decodePolyline(
+                encoded,
+              ).map((p) => ll.LatLng(p.latitude, p.longitude)).toList();
             }
           }
           if (polylinePoints.isEmpty) {
-            if (_corridorPolylinePoints.isNotEmpty) {
+            final routeKey =
+                '${effectiveOrigin.latitude},${effectiveOrigin.longitude}->${effectiveDestination.latitude},${effectiveDestination.longitude}';
+            if (_lastFetchedRouteKey == routeKey &&
+                _corridorPolylinePoints.isNotEmpty) {
               polylinePoints = _corridorPolylinePoints;
             } else {
               _fetchCorridorPolylineIfNeeded(
@@ -637,359 +531,504 @@ class _SearchResultsScreenState extends ConsumerState<SearchResultsScreen> {
             return scoreB.compareTo(scoreA);
           });
 
-          return Stack(
-            children: [
-              // Top Interactive Map (Upper 45-48% Viewport)
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: MediaQuery.of(context).size.height * 0.48,
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: SayanRouteMap(
-                        origin: effectiveOrigin,
-                        destination: effectiveDestination,
-                        polylinePoints: polylinePoints,
-                        stopovers: stopovers,
-                        interactive: true,
-                        showControls: false,
-                        vehicleTypeCode: results.isNotEmpty ? results.first.ride.vehicle.vehicleType : null,
+          final hasUsableRoute =
+              !(effectiveOrigin.latitude == 0 &&
+                  effectiveOrigin.longitude == 0) &&
+              !(effectiveDestination.latitude == 0 &&
+                  effectiveDestination.longitude == 0);
+
+          if (!hasUsableRoute) {
+            return Column(
+              children: [
+                Container(
+                  margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.surfaceHigh,
+                    borderRadius: BorderRadius.circular(AppRadii.card),
+                    border: Border.all(color: tokens.border),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.alt_route_rounded,
+                        color: primaryAccent,
+                        size: 20,
                       ),
-                    ),
-                    Positioned(
-                      right: 14,
-                      top: 14,
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          _buildMapActionButton(
-                            icon: Icons.open_in_full_rounded,
-                            tooltip: 'Expand 3D Map',
-                            onTap: () {
-                              FullScreenRouteMapSheet.show(
-                                context: context,
-                                origin: effectiveOrigin,
-                                destination: effectiveDestination,
-                                polylinePoints: polylinePoints,
-                                stopovers: stopovers,
-                                routeTitle:
-                                    '${effectiveOrigin.name} \u2794 ${effectiveDestination.name}',
-                                distanceKm: 215.0,
-                              );
-                            },
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Showing all planned rides. Pick origin and destination to preview the route map.',
+                          style: AppTypography.caption.copyWith(
+                            color: tokens.ink,
+                            fontWeight: FontWeight.w500,
                           ),
-                          const SizedBox(height: 8),
-                          _buildMapActionButton(
-                            icon: Icons.my_location_rounded,
-                            tooltip: 'My Location',
-                            onTap: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Centered on pickup location',
-                                  ),
-                                  duration: Duration(seconds: 1),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _buildQuickFilterChips(),
+                Expanded(
+                  child: results.isEmpty
+                      ? ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 120),
+                          children: [
+                            SahyanEmptyState(
+                              icon: Icons.directions_car_outlined,
+                              title: 'No Planned Rides Found',
+                              description:
+                                  'No drivers are scheduled within +/-${query.timeWindowHours}h and ${query.maxPickupDistanceKm.toInt()}km radius.',
+                              actionText: 'Broaden Search (50 km)',
+                              onAction: () {
+                                ref
+                                    .read(rideSearchQueryProvider.notifier)
+                                    .state = query.copyWith(
+                                  maxPickupDistanceKm: 50.0,
+                                  maxDropDistanceKm: 50.0,
+                                  timeWindowHours: 12,
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 16),
+                            _buildRadarCorridorSliderCard(query),
+                          ],
+                        )
+                      : RefreshIndicator(
+                          color: primaryAccent,
+                          onRefresh: () async {
+                            ref.invalidate(searchRidesProvider);
+                            await ref.read(searchRidesProvider.future);
+                          },
+                          child: ListView.builder(
+                            padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
+                            itemCount: filteredResults.length,
+                            itemBuilder: (context, index) => Padding(
+                              padding: const EdgeInsets.only(bottom: 12),
+                              child: RideCard(
+                                ride: filteredResults[index].ride,
+                                searchResult: filteredResults[index],
+                                onTap: () => context.push(
+                                  '/rides/${filteredResults[index].ride.id}',
+                                  extra: filteredResults[index],
                                 ),
-                              );
-                            },
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            );
+          }
+
+          return LayoutBuilder(
+            builder: (context, constraints) => AnimatedBuilder(
+              animation: _resultsSheetController,
+              builder: (context, _) {
+                final sheetSize = _resultsSheetController.isAttached
+                    ? _resultsSheetController.size
+                    : 0.55;
+                return Stack(
+                  children: [
+                    // Top Interactive Map (Upper 45-48% Viewport)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: constraints.maxHeight * (1 - sheetSize),
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: SayanRouteMap(
+                              onMapCreated: (controller) => _mapController =
+                                  controller as fmap.MapController,
+                              origin: effectiveOrigin,
+                              destination: effectiveDestination,
+                              polylinePoints: polylinePoints,
+                              stopovers: stopovers,
+                              interactive: true,
+                              showControls: false,
+                              vehicleTypeCode: results.isNotEmpty
+                                  ? results.first.ride.vehicle.vehicleType
+                                  : null,
+                            ),
+                          ),
+                          Positioned(
+                            right: 14,
+                            top: 14,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _buildMapActionButton(
+                                  icon: Icons.open_in_full_rounded,
+                                  tooltip: 'Expand 3D Map',
+                                  onTap: () {
+                                    FullScreenRouteMapSheet.show(
+                                      context: context,
+                                      origin: effectiveOrigin,
+                                      destination: effectiveDestination,
+                                      polylinePoints: polylinePoints,
+                                      stopovers: stopovers,
+                                      routeTitle:
+                                          '${effectiveOrigin.name} \u2794 ${effectiveDestination.name}',
+                                      distanceKm: results.isNotEmpty
+                                          ? results
+                                                    .first
+                                                    .ride
+                                                    .route
+                                                    ?.distanceKm ??
+                                                0
+                                          : 0,
+                                    );
+                                  },
+                                ),
+                                const SizedBox(height: 8),
+                                _buildMapActionButton(
+                                  icon: Icons.my_location_rounded,
+                                  tooltip: 'Show pickup location',
+                                  onTap: () {
+                                    _mapController?.move(
+                                      ll.LatLng(
+                                        effectiveOrigin.latitude,
+                                        effectiveOrigin.longitude,
+                                      ),
+                                      13,
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
-              ),
 
-              // Draggable Bottom Sheet
-              DraggableScrollableSheet(
-                initialChildSize: 0.55,
-                minChildSize: 0.30,
-                maxChildSize: 0.92,
-                builder: (context, scrollController) {
-                  return Container(
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(22),
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.12),
-                          blurRadius: 16,
-                          offset: const Offset(0, -3),
-                        ),
-                      ],
-                    ),
-                    child: results.isEmpty
-                        ? ListView(
-                            controller: scrollController,
-                            padding: const EdgeInsets.only(
-                              left: 16,
-                              right: 16,
-                              top: 8,
-                              bottom: 120,
+                    // Draggable Bottom Sheet
+                    DraggableScrollableSheet(
+                      controller: _resultsSheetController,
+                      initialChildSize: 0.55,
+                      minChildSize: 0.30,
+                      maxChildSize: 0.92,
+                      builder: (context, scrollController) {
+                        return Container(
+                          decoration: BoxDecoration(
+                            color: tokens.card,
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(22),
                             ),
-                            children: [
-                              _buildDragHandle(),
-                              _buildRouteSummaryBar(
-                                effectiveOrigin,
-                                effectiveDestination,
-                                query,
-                              ),
-                              _buildQuickFilterChips(),
-                              const SizedBox(height: 12),
-                              SahyanEmptyState(
-                                icon: Icons.directions_car_outlined,
-                                title: 'No Planned Rides Found',
-                                description:
-                                    'No drivers are scheduled between ${query.origin} and ${query.destination} within +/-${query.timeWindowHours}h and ${query.maxPickupDistanceKm.toInt()}km radius.',
-                                actionText: 'Broaden Search (50 km)',
-                                onAction: () {
-                                  ref
-                                      .read(rideSearchQueryProvider.notifier)
-                                      .state = query.copyWith(
-                                    maxPickupDistanceKm: 50.0,
-                                    maxDropDistanceKm: 50.0,
-                                    timeWindowHours: 12,
-                                  );
-                                },
-                              ),
-                              const SizedBox(height: 16),
-                              _buildRadarCorridorSliderCard(query),
-                              const SizedBox(height: 12),
-                              SahyanButton(
-                                text: 'Post Wanted Ride',
-                                variant: SahyanButtonVariant.outline,
-                                icon: Icons.add_road_rounded,
-                                onPressed: () {
-                                  context.push('/offer-ride');
-                                },
-                              ),
-                              const SizedBox(height: 8),
-                              Center(
-                                child: TextButton(
-                                  onPressed: () {
-                                    if (context.canPop()) {
-                                      context.pop();
-                                    } else {
-                                      context.go('/home');
-                                    }
-                                  },
-                                  child: Text(
-                                    'Change Route or Date',
-                                    style: AppTypography.bodyMedium.copyWith(
-                                      color: AppColors.deepEmerald,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.12),
+                                blurRadius: 16,
+                                offset: const Offset(0, -3),
                               ),
                             ],
-                          )
-                        : RefreshIndicator(
-                            color: AppColors.deepEmerald,
-                            onRefresh: () async {
-                              ref.invalidate(searchRidesProvider);
-                              await ref.read(searchRidesProvider.future);
-                            },
-                            child: ListView.builder(
-                              controller: scrollController,
-                              physics: const AlwaysScrollableScrollPhysics(
-                                parent: BouncingScrollPhysics(),
-                              ),
-                              padding: const EdgeInsets.only(
-                                left: 16,
-                                right: 16,
-                                top: 8,
-                                bottom: 120,
-                              ),
-                              itemCount: filteredResults.isEmpty
-                                  ? 2
-                                  : filteredResults.length + 1,
-                              itemBuilder: (context, index) {
-                                if (index == 0) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      _buildDragHandle(),
-                                      _buildRouteSummaryBar(
-                                        effectiveOrigin,
-                                        effectiveDestination,
-                                        query,
-                                      ),
-                                      _buildQuickFilterChips(),
-                                      const SizedBox(height: AppSpacing.xs),
-                                      Padding(
-                                        padding: const EdgeInsets.only(
-                                          bottom: AppSpacing.sm,
-                                        ),
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.spaceBetween,
-                                          children: [
-                                            Text(
-                                              '${filteredResults.length} available ride${filteredResults.length == 1 ? '' : 's'}',
-                                              style: AppTypography.caption
-                                                  .copyWith(
-                                                color: AppColors.mutedText,
-                                                fontWeight: FontWeight.w600,
+                          ),
+                          child: results.isEmpty
+                              ? ListView(
+                                  controller: scrollController,
+                                  padding: const EdgeInsets.only(
+                                    left: 16,
+                                    right: 16,
+                                    top: 8,
+                                    bottom: 120,
+                                  ),
+                                  children: [
+                                    _buildDragHandle(),
+                                    _buildRouteSummaryBar(
+                                      effectiveOrigin,
+                                      effectiveDestination,
+                                      query,
+                                    ),
+                                    _buildQuickFilterChips(),
+                                    const SizedBox(height: 12),
+                                    SahyanEmptyState(
+                                      icon: Icons.directions_car_outlined,
+                                      title: 'No Planned Rides Found',
+                                      description:
+                                          'No drivers are scheduled between ${effectiveOrigin.name} and ${effectiveDestination.name} within +/-${query.timeWindowHours}h and ${query.maxPickupDistanceKm.toInt()}km radius.',
+                                      actionText: 'Broaden Search (50 km)',
+                                      onAction: () {
+                                        ref
+                                            .read(
+                                              rideSearchQueryProvider.notifier,
+                                            )
+                                            .state = query.copyWith(
+                                          maxPickupDistanceKm: 50.0,
+                                          maxDropDistanceKm: 50.0,
+                                          timeWindowHours: 12,
+                                        );
+                                      },
+                                    ),
+                                    const SizedBox(height: 16),
+                                    _buildRadarCorridorSliderCard(query),
+                                    const SizedBox(height: 12),
+                                    SahyanButton(
+                                      text: 'Post Wanted Ride',
+                                      variant: SahyanButtonVariant.outline,
+                                      icon: Icons.add_road_rounded,
+                                      onPressed: () {
+                                        context.push('/offer-ride');
+                                      },
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Center(
+                                      child: TextButton(
+                                        onPressed: () {
+                                          if (context.canPop()) {
+                                            context.pop();
+                                          } else {
+                                            context.go('/home');
+                                          }
+                                        },
+                                        child: Text(
+                                          'Change Route or Date',
+                                          style: AppTypography.bodyMedium
+                                              .copyWith(
+                                                color: AppColors.deepEmerald,
+                                                fontWeight: FontWeight.w700,
                                               ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : RefreshIndicator(
+                                  color: AppColors.deepEmerald,
+                                  onRefresh: () async {
+                                    ref.invalidate(searchRidesProvider);
+                                    await ref.read(searchRidesProvider.future);
+                                  },
+                                  child: ListView.builder(
+                                    controller: scrollController,
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(
+                                          parent: BouncingScrollPhysics(),
+                                        ),
+                                    padding: const EdgeInsets.only(
+                                      left: 16,
+                                      right: 16,
+                                      top: 8,
+                                      bottom: 120,
+                                    ),
+                                    itemCount: filteredResults.isEmpty
+                                        ? 2
+                                        : filteredResults.length + 1,
+                                    itemBuilder: (context, index) {
+                                      if (index == 0) {
+                                        return Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            _buildDragHandle(),
+                                            _buildRouteSummaryBar(
+                                              effectiveOrigin,
+                                              effectiveDestination,
+                                              query,
                                             ),
-                                            PopupMenuButton<String>(
-                                              initialValue: _selectedSort,
-                                              tooltip: 'Sort Rides',
-                                              onSelected: (val) {
-                                                setState(
-                                                  () => _selectedSort = val,
-                                                );
-                                              },
+                                            _buildQuickFilterChips(),
+                                            const SizedBox(
+                                              height: AppSpacing.xs,
+                                            ),
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                bottom: AppSpacing.sm,
+                                              ),
                                               child: Row(
-                                                mainAxisSize:
-                                                    MainAxisSize.min,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
                                                 children: [
-                                                  const Icon(
-                                                    Icons.sort_rounded,
-                                                    size: 14,
-                                                    color:
-                                                        AppColors.deepEmerald,
-                                                  ),
-                                                  const SizedBox(width: 4),
                                                   Text(
-                                                    _selectedSort,
-                                                    style: AppTypography
-                                                        .caption
+                                                    '${filteredResults.length} available ride${filteredResults.length == 1 ? '' : 's'}',
+                                                    style: AppTypography.caption
                                                         .copyWith(
-                                                      color: AppColors
-                                                          .deepEmerald,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                    ),
+                                                          color: AppColors
+                                                              .mutedText,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
                                                   ),
-                                                  const Icon(
-                                                    Icons.arrow_drop_down,
-                                                    size: 16,
-                                                    color:
-                                                        AppColors.deepEmerald,
+                                                  PopupMenuButton<String>(
+                                                    initialValue: _selectedSort,
+                                                    tooltip: 'Sort Rides',
+                                                    onSelected: (val) {
+                                                      setState(
+                                                        () =>
+                                                            _selectedSort = val,
+                                                      );
+                                                    },
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        const Icon(
+                                                          Icons.sort_rounded,
+                                                          size: 14,
+                                                          color: AppColors
+                                                              .deepEmerald,
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 4,
+                                                        ),
+                                                        Text(
+                                                          _selectedSort,
+                                                          style: AppTypography
+                                                              .caption
+                                                              .copyWith(
+                                                                color: AppColors
+                                                                    .deepEmerald,
+                                                                fontWeight:
+                                                                    FontWeight
+                                                                        .w700,
+                                                              ),
+                                                        ),
+                                                        const Icon(
+                                                          Icons.arrow_drop_down,
+                                                          size: 16,
+                                                          color: AppColors
+                                                              .deepEmerald,
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    itemBuilder: (ctx) => const [
+                                                      PopupMenuItem(
+                                                        value: 'Best Match',
+                                                        child: Text(
+                                                          'Best Match (Recommended)',
+                                                        ),
+                                                      ),
+                                                      PopupMenuItem(
+                                                        value:
+                                                            'Earliest Departure',
+                                                        child: Text(
+                                                          'Earliest Departure',
+                                                        ),
+                                                      ),
+                                                      PopupMenuItem(
+                                                        value: 'Lowest Price',
+                                                        child: Text(
+                                                          'Lowest Price',
+                                                        ),
+                                                      ),
+                                                    ],
                                                   ),
                                                 ],
                                               ),
-                                              itemBuilder: (ctx) => const [
-                                                PopupMenuItem(
-                                                  value: 'Best Match',
-                                                  child: Text(
-                                                    'Best Match (Recommended)',
-                                                  ),
-                                                ),
-                                                PopupMenuItem(
-                                                  value:
-                                                      'Earliest Departure',
-                                                  child: Text(
-                                                    'Earliest Departure',
-                                                  ),
-                                                ),
-                                                PopupMenuItem(
-                                                  value: 'Lowest Price',
-                                                  child: Text('Lowest Price'),
-                                                ),
-                                              ],
                                             ),
                                           ],
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }
+                                        );
+                                      }
 
-                                if (filteredResults.isEmpty) {
-                                  return Container(
-                                    margin: const EdgeInsets.only(
-                                      top: AppSpacing.lg,
-                                    ),
-                                    padding:
-                                        const EdgeInsets.all(AppSpacing.lg),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.white,
-                                      borderRadius: BorderRadius.circular(
-                                        AppRadii.card,
-                                      ),
-                                      border: Border.all(
-                                        color: AppColors.border,
-                                      ),
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        const Icon(
-                                          Icons.filter_list_off_rounded,
-                                          size: 36,
-                                          color: AppColors.mutedText,
-                                        ),
-                                        const SizedBox(height: AppSpacing.sm),
-                                        Text(
-                                          'No rides match "$_selectedQuickFilter"',
-                                          style: AppTypography.bodyLarge
-                                              .copyWith(
-                                            fontWeight: FontWeight.w700,
-                                            color: AppColors.primaryText,
+                                      if (filteredResults.isEmpty) {
+                                        return Container(
+                                          margin: const EdgeInsets.only(
+                                            top: AppSpacing.lg,
                                           ),
-                                        ),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          'Try clearing the quick filter to see all ${results.length} scheduled rides.',
-                                          style: AppTypography.caption
-                                              .copyWith(
-                                            color: AppColors.mutedText,
+                                          padding: const EdgeInsets.all(
+                                            AppSpacing.lg,
                                           ),
-                                          textAlign: TextAlign.center,
-                                        ),
-                                        const SizedBox(height: AppSpacing.md),
-                                        TextButton(
-                                          onPressed: () {
-                                            setState(
-                                              () =>
-                                                  _selectedQuickFilter = 'All',
-                                            );
-                                          },
-                                          child: Text(
-                                            'Show All ${results.length} Rides',
-                                            style: AppTypography.bodyMedium
-                                                .copyWith(
-                                              color: AppColors.deepEmerald,
-                                              fontWeight: FontWeight.w700,
+                                          decoration: BoxDecoration(
+                                            color: AppColors.white,
+                                            borderRadius: BorderRadius.circular(
+                                              AppRadii.card,
+                                            ),
+                                            border: Border.all(
+                                              color: AppColors.border,
                                             ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                  );
-                                }
+                                          child: Column(
+                                            children: [
+                                              const Icon(
+                                                Icons.filter_list_off_rounded,
+                                                size: 36,
+                                                color: AppColors.mutedText,
+                                              ),
+                                              const SizedBox(
+                                                height: AppSpacing.sm,
+                                              ),
+                                              Text(
+                                                'No rides match "$_selectedQuickFilter"',
+                                                style: AppTypography.bodyLarge
+                                                    .copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color:
+                                                          AppColors.primaryText,
+                                                    ),
+                                              ),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                'Try clearing the quick filter to see all ${results.length} scheduled rides.',
+                                                style: AppTypography.caption
+                                                    .copyWith(
+                                                      color:
+                                                          AppColors.mutedText,
+                                                    ),
+                                                textAlign: TextAlign.center,
+                                              ),
+                                              const SizedBox(
+                                                height: AppSpacing.md,
+                                              ),
+                                              TextButton(
+                                                onPressed: () {
+                                                  setState(
+                                                    () => _selectedQuickFilter =
+                                                        'All',
+                                                  );
+                                                },
+                                                child: Text(
+                                                  'Show All ${results.length} Rides',
+                                                  style: AppTypography
+                                                      .bodyMedium
+                                                      .copyWith(
+                                                        color: AppColors
+                                                            .deepEmerald,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        );
+                                      }
 
-                                final result = filteredResults[index - 1];
-                                return RideCard(
-                                  ride: result.ride,
-                                  searchResult: result,
-                                  showRequestSeatButton: true,
-                                  onTap: () {
-                                    ref
-                                        .read(selectedRideProvider.notifier)
-                                        .state = result.ride;
-                                    ref
-                                        .read(
-                                          selectedSearchResultProvider.notifier,
-                                        )
-                                        .state = result;
-                                    context.push('/ride-details');
-                                  },
-                                );
-                              },
-                            ),
-                          ),
-                  );
-                },
-              ),
-            ],
+                                      final result = filteredResults[index - 1];
+                                      return RideCard(
+                                        ride: result.ride,
+                                        searchResult: result,
+                                        showRequestSeatButton: true,
+                                        onTap: () {
+                                          ref
+                                              .read(
+                                                selectedRideProvider.notifier,
+                                              )
+                                              .state = result
+                                              .ride;
+                                          ref
+                                                  .read(
+                                                    selectedSearchResultProvider
+                                                        .notifier,
+                                                  )
+                                                  .state =
+                                              result;
+                                          context.push('/ride-details');
+                                        },
+                                      );
+                                    },
+                                  ),
+                                ),
+                        );
+                      },
+                    ),
+                  ],
+                );
+              },
+            ),
           );
         },
         loading: () => const SahyanLoadingState(

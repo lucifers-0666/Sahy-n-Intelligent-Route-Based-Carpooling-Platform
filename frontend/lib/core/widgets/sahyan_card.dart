@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_elevation.dart';
 import '../../app/theme/app_radii.dart';
 import '../../app/theme/app_spacing.dart';
+import '../../app/theme/app_theme.dart';
 
 /// Standardized Sahyān Information Card component.
 /// Delivers clean content grouping with tactile forest depth and moderate curvature.
@@ -32,22 +32,24 @@ class SahyanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
     final effectiveRadius = BorderRadius.circular(borderRadius ?? AppRadii.lg);
 
     return Container(
       margin: margin,
       decoration: BoxDecoration(
         borderRadius: effectiveRadius,
-        boxShadow: hasShadow ? AppElevation.card : null,
+        boxShadow: (hasShadow && !isDark) ? AppElevation.card : null,
       ),
       child: Card(
         margin: EdgeInsets.zero,
         elevation: 0,
-        color: backgroundColor ?? AppColors.white,
+        color: backgroundColor ?? tokens.card,
         shape: RoundedRectangleBorder(
           borderRadius: effectiveRadius,
           side: hasBorder
-              ? BorderSide(color: borderColor ?? AppColors.border, width: 1.0)
+              ? BorderSide(color: borderColor ?? tokens.border, width: 1.0)
               : BorderSide.none,
         ),
         clipBehavior: Clip.antiAlias,

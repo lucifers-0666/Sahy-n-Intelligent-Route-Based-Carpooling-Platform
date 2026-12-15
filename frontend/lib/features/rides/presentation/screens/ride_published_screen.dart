@@ -17,16 +17,16 @@ class RidePublishedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ride = publishedRide;
-    final originName = ride?.origin.name ?? 'Ahmedabad Highway Junction';
-    final destName = ride?.destination.name ?? 'Rajkot Central Toll';
-    final vehicle = ride?.vehicle;
+    if (publishedRide == null) { return const Scaffold(appBar: SahyanAppBar(title: 'Published ride'),
+      body: Center(child: Text('Open a published ride from Your rides.'))); }
+    final ride = publishedRide!;
+    final originName = ride.origin.name;
+    final destName = ride.destination.name;
+    final vehicle = ride.vehicle;
     final dateFormat = DateFormat('EEE, d MMM yyyy · h:mm a');
-    final formattedDate = ride != null
-        ? dateFormat.format(ride.dateTime)
-        : dateFormat.format(DateTime.now().add(const Duration(hours: 3)));
-    final seats = ride?.availableSeats ?? 3;
-    final price = ride?.contributionPerSeat ?? 350;
+    final formattedDate = dateFormat.format(ride.dateTime);
+    final seats = ride.availableSeats;
+    final price = ride.contributionPerSeat;
 
     return Scaffold(
       backgroundColor: AppColors.warmBackground,
@@ -213,7 +213,7 @@ class RidePublishedScreen extends StatelessWidget {
                                 style: AppTypography.caption,
                               ),
                               Text(
-                                vehicle?.fullName ?? 'Registered Vehicle',
+                                vehicle.fullName,
                                 style: AppTypography.bodyMedium.copyWith(
                                   fontWeight: FontWeight.w600,
                                 ),

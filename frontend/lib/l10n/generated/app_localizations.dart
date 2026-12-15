@@ -313,13 +313,13 @@ abstract class AppLocalizations {
   /// No description provided for @emailWhyWeAsk.
   ///
   /// In en, this message translates to:
-  /// **'Why we ask: for monthly trip statements and tax receipts.'**
+  /// **'For account access and journey updates.'**
   String get emailWhyWeAsk;
 
   /// No description provided for @passwordWhyWeAsk.
   ///
   /// In en, this message translates to:
-  /// **'Why we ask: sign in without waiting for SMS on other devices.'**
+  /// **'Use your password to sign in on any device.'**
   String get passwordWhyWeAsk;
 
   /// No description provided for @logoutPromptTitle.
@@ -1869,6 +1869,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Retry'**
   String get retryAction;
+
+  /// No description provided for @findRide.
+  ///
+  /// In en, this message translates to:
+  /// **'Find a ride'**
+  String get findRide;
+
+  /// No description provided for @fromLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'From'**
+  String get fromLabel;
+
+  /// No description provided for @toLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'To'**
+  String get toLabel;
+
+  /// No description provided for @sharedJourneyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Same route. Shared costs.'**
+  String get sharedJourneyMessage;
+
+  /// No description provided for @popularRoutesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Popular routes'**
+  String get popularRoutesTitle;
+
+  /// No description provided for @routeShortcutHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Route shortcut · search for availability'**
+  String get routeShortcutHint;
+
+  /// No description provided for @pickupSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Pickup city or address'**
+  String get pickupSearchHint;
+
+  /// No description provided for @destinationSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Where to?'**
+  String get destinationSearchHint;
+
+  /// No description provided for @shareSeatsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share seats, split travel costs.'**
+  String get shareSeatsTitle;
+
+  /// No description provided for @shareSeatsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your details to offer a ride.'**
+  String get shareSeatsDescription;
+
+  /// No description provided for @illustrativeRoute.
+  ///
+  /// In en, this message translates to:
+  /// **'Illustrative route'**
+  String get illustrativeRoute;
 }
 
 class _AppLocalizationsDelegate

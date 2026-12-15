@@ -1,8 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../widgets/journey_actions.dart';
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_map/flutter_map.dart' as fmap;
 import 'package:latlong2/latlong.dart';
@@ -15,7 +15,7 @@ import 'package:sahyan/features/trip/presentation/widgets/sos_action_bottom_shee
 import 'package:sahyan/shared/models/location_model.dart';
 import 'package:sahyan/shared/widgets/sahyan_route_map.dart';
 
-class LiveRideTrackingScreen extends StatefulWidget {
+class LiveRideTrackingScreen extends ConsumerStatefulWidget {
   final String? originName;
   final String? destinationName;
   final String? driverName;
@@ -44,11 +44,10 @@ class LiveRideTrackingScreen extends StatefulWidget {
   });
 
   @override
-  State<LiveRideTrackingScreen> createState() => _LiveRideTrackingScreenState();
+  ConsumerState<LiveRideTrackingScreen> createState() => _LiveRideTrackingScreenState();
 }
 
-class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
-    with SingleTickerProviderStateMixin {
+class _LiveRideTrackingScreenState extends ConsumerState<LiveRideTrackingScreen> {
   // ── Location init ────────────────────────────────────────────────────────
   late LocationModel _origin;
   late LocationModel _destination;
@@ -56,25 +55,21 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
   // ── Route geometry ───────────────────────────────────────────────────────
   List<LatLng> _polylinePoints = [];
   fmap.LatLngBounds? _bounds;
-  String _highwayCorridor = 'via NH47';
-  double _totalDistanceKm = 219.0;
-  int _totalDurationMins = 195;
+  String _highwayCorridor = 'Route pending';
   bool _isLoadingRoute = true;
 
   // ── Real-time driver state ───────────────────────────────────────────────
   LatLng? _driverPosition;
   double _driverHeading = 0.0;
   double _liveSpeedKmh = 0.0;
-  double _remainingKm = 219.0;
-  int _remainingMins = 195;
+  double _remainingKm = 0;
   DateTime? _lastPacketAt;
   StreamSubscription<DriverLocationPayload>? _locationSub;
   StreamSubscription<Map<String, dynamic>>? _gpsInterruptedSub;
   String? _driverGpsWarning;
 
-  // ── Simulation fallback (web / no socket) ────────────────────────────────
-  AnimationController? _simController;
-  bool _useSimulation = false;
+  Timer? _healthTimer;
+  bool _joinedRoom = false;
 
   // ── Connection health ────────────────────────────────────────────────
   StreamSubscription<SocketConnectionState>? _connectionSub;
@@ -86,7 +81,6 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
   // ── Stop / Halt Detection Engine ──────────────────────────────────────────
   DateTime? _haltStartedAt;
   bool _isVehicleHalted = false;
-  bool _manualSimHalt = false;
 
   @override
   void initState() {
@@ -94,48 +88,42 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
     _initLocations();
     _loadRouteGeometry();
     _initTelematics();
+    _healthTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
   // ── Location setup ───────────────────────────────────────────────────────
 
   void _initLocations() {
-    final b = widget.booking;
-    if (b != null) {
-      _origin = LocationModel(
-        name: b.pickup.address.isNotEmpty
-            ? b.pickup.address
-            : (widget.originName ?? 'Iscon Cross Roads, Ahmedabad'),
-        latitude: b.pickup.latitude != 0 ? b.pickup.latitude : 23.0225,
-        longitude: b.pickup.longitude != 0 ? b.pickup.longitude : 72.5714,
-        address: b.pickup.address,
-        city: b.pickup.city.isNotEmpty ? b.pickup.city : 'Ahmedabad',
-      );
-      _destination = LocationModel(
-        name: b.drop.address.isNotEmpty
-            ? b.drop.address
-            : (widget.destinationName ?? 'Kalawad Road, Rajkot'),
-        latitude: b.drop.latitude != 0 ? b.drop.latitude : 22.3039,
-        longitude: b.drop.longitude != 0 ? b.drop.longitude : 70.8022,
-        address: b.drop.address,
-        city: b.drop.city.isNotEmpty ? b.drop.city : 'Rajkot',
-      );
-    } else {
-      _origin = LocationModel.fromCoordinates(
-        name: widget.originName ?? 'Iscon Cross Roads, Ahmedabad',
-        latitude: 23.0225,
-        longitude: 72.5714,
-      );
-      _destination = LocationModel.fromCoordinates(
-        name: widget.destinationName ?? 'Kalawad Road, Rajkot',
-        latitude: 22.3039,
-        longitude: 70.8022,
-      );
-    }
+    _origin =
+        widget.booking?.pickup ??
+        LocationModel.fromCoordinates(
+          name: widget.originName ?? 'Pickup unavailable',
+          latitude: 0,
+          longitude: 0,
+        );
+    _destination =
+        widget.booking?.drop ??
+        LocationModel.fromCoordinates(
+          name: widget.destinationName ?? 'Destination unavailable',
+          latitude: 0,
+          longitude: 0,
+        );
   }
+
+  bool get _hasRouteCoordinates =>
+      (_origin.latitude != 0 || _origin.longitude != 0) &&
+      (_destination.latitude != 0 || _destination.longitude != 0);
 
   // ── Route geometry ───────────────────────────────────────────────────────
 
   Future<void> _loadRouteGeometry() async {
+    if (!_hasRouteCoordinates ||
+        WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
+      _isLoadingRoute = false;
+      return;
+    }
     try {
       final result = await RouteGeometryService.calculateRoute(
         origin: _origin,
@@ -146,17 +134,9 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
         _polylinePoints = result.polylinePoints;
         _bounds = result.bounds;
         _highwayCorridor = result.highwayCorridor;
-        _totalDistanceKm = result.distanceKm;
-        _totalDurationMins = result.durationMinutes;
         _remainingKm = result.distanceKm;
-        _remainingMins = result.durationMinutes;
         _isLoadingRoute = false;
       });
-
-      // If simulation was already started, seed initial position on route
-      if (_useSimulation && _simController != null) {
-        _updateSimPosition(_simController!.value);
-      }
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -174,76 +154,59 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
   // ── Telematics: socket or simulation fallback ────────────────────────────
 
   void _initTelematics() {
-    final rideId = widget.rideId ?? widget.booking?.id;
-
-    // On web there's no native GPS — always use simulation
-    if (kIsWeb || rideId == null) {
-      _startSimulation();
+    final rideId = widget.rideId ?? widget.booking?.rideId;
+    final userId = widget.userId ?? widget.booking?.passengerId;
+    if (rideId == null ||
+        rideId.isEmpty ||
+        userId == null ||
+        userId.isEmpty ||
+        WidgetsBinding.instance.runtimeType.toString().contains('Test')) {
       return;
     }
-
-    // Try to connect and subscribe
     try {
       final socketClient = SocketClient.instance;
       socketClient.connect();
-
-      _connectionSub = socketClient.connectionState.listen((state) {
-        // Connection state changes are reflected via _lastPacketAt and health dot
-        if (kDebugMode) {
-          debugPrint('[LiveTracking] Socket: $state');
-        }
+      _connectionSub = socketClient.connectionState.listen((_) {
+        if (mounted) setState(() {});
       });
-
-      socketClient.joinRideRoom(
-        rideId,
-        widget.userId ?? 'passenger-anon',
-        'passenger',
-      );
-
+      socketClient.joinRideRoom(rideId, userId, 'passenger');
+      _joinedRoom = true;
       _locationSub = socketClient
           .onDriverLocation(rideId)
           .listen(
             _onDriverLocationPayload,
             onError: (_) {
-              if (widget.rideId?.startsWith('demo') == true) {
-                _startSimulationIfNoData();
+              if (mounted) {
+                setState(() {
+                  _driverGpsWarning =
+                      'Location updates unavailable. Waiting to reconnect.';
+                });
               }
             },
           );
-
-      _gpsInterruptedSub = socketClient
-          .onGpsInterrupted(rideId)
-          .listen((data) {
-            if (!mounted) return;
-            setState(() {
-              _driverGpsWarning =
-                  data['reason']?.toString() ??
-                  'Safety Warning: Driver GPS telemetry interrupted.';
-            });
+      _gpsInterruptedSub = socketClient.onGpsInterrupted(rideId).listen((_) {
+        if (mounted) {
+          setState(() {
+            _driverGpsWarning = 'Driver location sharing interrupted.';
           });
-
-      // Do not fabricate live activity or moving telemetry for real rides
-      // Only start simulation preview if explicitly in a demo/preview ride
-      Future.delayed(const Duration(seconds: 4), () {
-        if (mounted && _driverPosition == null && widget.rideId?.startsWith('demo') == true) {
-          _startSimulationIfNoData();
         }
       });
-    } catch (e) {
-      debugPrint('[LiveRideTracking] Socket init failed: $e');
-      if (widget.rideId?.startsWith('demo') == true) {
-        _startSimulation();
-      }
+    } catch (_) {
+      _driverGpsWarning = 'Location updates unavailable. Waiting to reconnect.';
     }
   }
 
   void _onDriverLocationPayload(DriverLocationPayload payload) {
-    if (!mounted) return;
-
-    // Deactivate simulation if socket starts delivering data
-    if (_useSimulation) {
-      _simController?.stop();
-      _useSimulation = false;
+    if (!mounted ||
+        !payload.latitude.isFinite ||
+        !payload.longitude.isFinite ||
+        payload.latitude.abs() > 90 ||
+        payload.longitude.abs() > 180 ||
+        payload.timestamp.isAfter(
+          DateTime.now().add(const Duration(seconds: 30)),
+        ) ||
+        (_lastPacketAt != null && payload.timestamp.isBefore(_lastPacketAt!))) {
+      return;
     }
 
     final newPos = LatLng(payload.latitude, payload.longitude);
@@ -254,11 +217,6 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
       _destination.longitude,
     );
     final speed = payload.speed >= 0 ? payload.speed : 0.0;
-    final etaMins = ((remaining / (speed > 5.0 ? speed : 40.0)) * 60).round().clamp(
-      1,
-      _totalDurationMins,
-    );
-
     _updateHaltState(speed);
 
     setState(() {
@@ -266,89 +224,23 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
       _driverHeading = payload.heading;
       _liveSpeedKmh = speed;
       _remainingKm = remaining;
-      _remainingMins = etaMins;
-      _lastPacketAt = DateTime.now();
+      _lastPacketAt = payload.timestamp;
+      _driverGpsWarning = null;
     });
   }
 
   void _updateHaltState(double speed) {
     final now = DateTime.now();
-    if (speed < 3.0 || _manualSimHalt) {
+    if (speed < 3.0) {
       _haltStartedAt ??= now;
       final elapsedSec = now.difference(_haltStartedAt!).inSeconds;
-      if (elapsedSec >= 20 || _manualSimHalt) {
+      if (elapsedSec >= 20) {
         _isVehicleHalted = true;
       }
     } else if (speed > 10.0) {
       _haltStartedAt = null;
       _isVehicleHalted = false;
-      _manualSimHalt = false;
     }
-  }
-
-  void _startSimulationIfNoData() {
-    if (!mounted || _driverPosition != null) return;
-    _startSimulation();
-  }
-
-  void _startSimulation() {
-    if (_useSimulation) return;
-    _useSimulation = true;
-
-    _simController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 24),
-    );
-    _simController!.addListener(() {
-      _updateSimPosition(_simController!.value);
-    });
-    _simController!.repeat();
-  }
-
-  void _updateSimPosition(double progress) {
-    if (_polylinePoints.length < 2) return;
-    final effectiveProgress = (0.35 + progress * 0.60) % 1.0;
-    final totalPoints = _polylinePoints.length;
-    final floatIndex = effectiveProgress * (totalPoints - 1);
-    final baseIndex = floatIndex.floor().clamp(0, totalPoints - 2);
-    final frac = floatIndex - baseIndex;
-
-    final p1 = _polylinePoints[baseIndex];
-    final p2 = _polylinePoints[baseIndex + 1];
-
-    final lat = p1.latitude + (p2.latitude - p1.latitude) * frac;
-    final lng = p1.longitude + (p2.longitude - p1.longitude) * frac;
-
-    final dLat = p2.latitude - p1.latitude;
-    final dLng = p2.longitude - p1.longitude;
-    final headingRad = math.atan2(dLng, dLat);
-    final headingDeg = (headingRad * 180.0 / math.pi + 360.0) % 360.0;
-
-    final simPos = LatLng(lat, lng);
-    final remaining = _haversineDistanceKm(
-      lat,
-      lng,
-      _destination.latitude,
-      _destination.longitude,
-    );
-    final etaMins = ((_totalDurationMins * (1.0 - effectiveProgress)).clamp(
-      4.0,
-      _totalDurationMins.toDouble(),
-    )).toInt();
-
-    final simSpeed = _manualSimHalt
-        ? 0.0
-        : (42.0 + (math.sin(progress * math.pi * 4) * 8));
-
-    _updateHaltState(simSpeed);
-
-    setState(() {
-      _driverPosition = simPos;
-      _driverHeading = headingDeg;
-      _liveSpeedKmh = simSpeed;
-      _remainingKm = remaining;
-      _remainingMins = etaMins;
-    });
   }
 
   // ── ETA / Haversine ──────────────────────────────────────────────────────
@@ -369,7 +261,7 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
             math.sin(dLon / 2) *
             math.sin(dLon / 2);
     final c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a));
-    return (r * c).clamp(0.1, _totalDistanceKm);
+    return r * c;
   }
 
   double _toRad(double deg) => deg * math.pi / 180.0;
@@ -384,19 +276,16 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
 
   /// Live GPS fix: received within 10 seconds
   bool get _isLiveGps {
-    if (_useSimulation) return false;
     return _locationAgeSeconds < 10;
   }
 
   /// Degraded GPS fix: received between 10 and 30 seconds ago
   bool get _isDegradedGps {
-    if (_useSimulation) return false;
     return _locationAgeSeconds >= 10 && _locationAgeSeconds <= 30;
   }
 
   /// Stale GPS fix: no update received for > 30 seconds
   bool get _isStaleGps {
-    if (_useSimulation) return false;
     return _lastPacketAt != null && _locationAgeSeconds > 30;
   }
 
@@ -425,7 +314,9 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
 
   /// Detects whether the active vehicle has drifted off the designated highway route corridor (> 450m)
   bool get _isOffRoute {
-    if (_driverPosition == null || _polylinePoints.length < 2) return false;
+    if (!_isLiveGps || _driverPosition == null || _polylinePoints.length < 2) {
+      return false;
+    }
     double minDistance = double.infinity;
     for (int i = 0; i < _polylinePoints.length - 1; i++) {
       final d = _distanceToSegmentKm(
@@ -443,10 +334,10 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
     _locationSub?.cancel();
     _gpsInterruptedSub?.cancel();
     _connectionSub?.cancel();
-    _simController?.dispose();
+    _healthTimer?.cancel();
 
-    final rideId = widget.rideId ?? widget.booking?.id;
-    if (rideId != null && !kIsWeb) {
+    final rideId = widget.rideId ?? widget.booking?.rideId;
+    if (_joinedRoom && rideId != null) {
       SocketClient.instance.leaveRideRoom(rideId);
     }
 
@@ -458,20 +349,20 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
     final driver =
         widget.driverName ??
         widget.booking?.ride?.driverName ??
-        'Verified Driver';
+        'Driver details pending';
     final vehicle =
         widget.vehicleInfo ??
         (widget.booking?.ride != null
             ? '${widget.booking!.ride!.vehicle.make} ${widget.booking!.ride!.vehicle.model} \u2022 ${widget.booking!.ride!.vehicle.registrationNumber}'
-            : 'Vehicle Confirmed');
+            : 'Vehicle details pending');
     final rating =
-        widget.driverRating ?? widget.booking?.ride?.driverRating ?? 4.92;
+        widget.driverRating ?? widget.booking?.ride?.driverRating ?? 0;
 
     return Scaffold(
       backgroundColor: SahyanColors.canvas,
       appBar: SahyanAppBar(
         title: 'Live Tracking',
-        subtitle: '$_highwayCorridor \u2022 Real-time Corridor Mesh',
+        subtitle: _highwayCorridor,
         showBackButton: true,
         actions: [
           IconButton(
@@ -481,31 +372,46 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
               size: 22,
             ),
             tooltip: 'Safety Center',
-            onPressed: () => context.push('/trip-safety'),
+            onPressed: () => context.push('/trip-safety', extra: widget.booking),
           ),
         ],
       ),
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: _buildBottomContactActionDock(driver: driver),
+      ),
       body: SafeArea(
+        bottom: false,
         child: Stack(
           children: [
             // Full Screen Map View
             Positioned.fill(
-              child: SahyanRouteMap(
-                origin: _origin,
-                destination: _destination,
-                polylinePoints: _polylinePoints,
-                bounds: _bounds,
-                driverPosition: _driverPosition,
-                driverHeading: _driverHeading,
-                showControls: true,
-                interactive: true,
-                vehicleTypeCode: widget.vehicleType.code,
-                followVehicle: _followVehicle,
-                onFollowToggle: (val) => setState(() => _followVehicle = val),
-                isVehicleStopped: _isVehicleHalted,
-                liveSpeedKmh: _liveSpeedKmh,
-                tiltAngle: _is3DTilt ? 42.0 : 0.0,
-              ),
+              child: !_hasRouteCoordinates
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'Route coordinates unavailable. Open your booking for pickup details.',
+                        ),
+                      ),
+                    )
+                  : SahyanRouteMap(
+                      origin: _origin,
+                      destination: _destination,
+                      polylinePoints: _polylinePoints,
+                      bounds: _bounds,
+                      driverPosition: _driverPosition,
+                      driverHeading: _driverHeading,
+                      showControls: true,
+                      interactive: true,
+                      vehicleTypeCode: widget.vehicleType.code,
+                      followVehicle: _followVehicle,
+                      onFollowToggle: (val) =>
+                          setState(() => _followVehicle = val),
+                      isVehicleStopped: _isVehicleHalted,
+                      liveSpeedKmh: _liveSpeedKmh,
+                      tiltAngle: _is3DTilt ? 42.0 : 0.0,
+                    ),
             ),
 
             if (_isLoadingRoute)
@@ -538,7 +444,10 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
                 left: 14,
                 right: 14,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: SahyanColors.urgentCoral.withValues(alpha: 0.95),
                     borderRadius: BorderRadius.circular(12),
@@ -578,7 +487,10 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
                 left: 14,
                 right: 14,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: const Color(0xFFD97706).withValues(alpha: 0.95),
                     borderRadius: BorderRadius.circular(12),
@@ -618,7 +530,10 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
                 left: 14,
                 right: 14,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withValues(alpha: 0.8),
                     borderRadius: BorderRadius.circular(10),
@@ -645,28 +560,26 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
                 ),
               ),
 
-            // Floating Telematics & Camera Controls (3D Tilt & Simulation Halt)
+            // Map camera controls stay above the contact dock.
             Positioned(
               right: 16,
-              bottom: 110,
+              bottom: 16,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   FloatingActionButton.small(
                     heroTag: 'tilt_btn',
-                    backgroundColor:
-                        _is3DTilt ? SahyanColors.primaryDark : SahyanColors.surface,
-                    foregroundColor:
-                        _is3DTilt ? SahyanColors.primaryMint : SahyanColors.primaryDark,
+                    backgroundColor: _is3DTilt
+                        ? SahyanColors.primaryDark
+                        : SahyanColors.surface,
+                    foregroundColor: _is3DTilt
+                        ? SahyanColors.primaryMint
+                        : SahyanColors.primaryDark,
                     elevation: 3,
                     tooltip: _is3DTilt
                         ? 'Reset to 2D Top View'
                         : '3D Driving View (45° Tilt)',
-                    onPressed: () {
-                      setState(() {
-                        _is3DTilt = !_is3DTilt;
-                      });
-                    },
+                    onPressed: () => setState(() => _is3DTilt = !_is3DTilt),
                     child: Icon(
                       _is3DTilt
                           ? Icons.view_in_ar_rounded
@@ -674,47 +587,8 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
                       size: 20,
                     ),
                   ),
-                  if (_useSimulation) ...[
-                    const SizedBox(height: 8),
-                    FloatingActionButton.small(
-                      heroTag: 'halt_btn',
-                      backgroundColor: _isVehicleHalted
-                          ? const Color(0xFFF59E0B)
-                          : SahyanColors.surface,
-                      foregroundColor: _isVehicleHalted
-                          ? Colors.white
-                          : const Color(0xFFF59E0B),
-                      elevation: 3,
-                      tooltip: _isVehicleHalted
-                          ? 'Resume Transit Simulation'
-                          : 'Simulate Stop / Halt',
-                      onPressed: () {
-                        setState(() {
-                          _manualSimHalt = !_manualSimHalt;
-                          if (!_manualSimHalt) {
-                            _haltStartedAt = null;
-                            _isVehicleHalted = false;
-                          }
-                        });
-                      },
-                      child: Icon(
-                        _isVehicleHalted
-                            ? Icons.play_arrow_rounded
-                            : Icons.pause_rounded,
-                        size: 22,
-                      ),
-                    ),
-                  ],
                 ],
               ),
-            ),
-
-            // Bottom Contact Action Dock
-            Positioned(
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: _buildBottomContactActionDock(driver: driver),
             ),
           ],
         ),
@@ -754,57 +628,21 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            driver,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w700,
-                              color: SahyanColors.textMain,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        const Icon(
-                          Icons.verified_rounded,
-                          size: 13,
-                          color: SahyanColors.primaryMint,
-                        ),
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 1.5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: SahyanColors.primaryLight,
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 12,
-                                color: SahyanColors.goldStar,
-                              ),
-                              const SizedBox(width: 2),
-                              Text(
-                                rating.toStringAsFixed(2),
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: SahyanColors.primaryDark,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    Text(
+                      driver,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      rating > 0
+                          ? '${rating.toStringAsFixed(1)} rating'
+                          : 'Not rated',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: SahyanColors.textMuted,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -829,99 +667,32 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
           ),
           const SizedBox(height: 10),
 
-          // ── Live ETA + speed / stop telematics banner ──────────────────
+          // Telemetry describes only current server updates.
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             decoration: BoxDecoration(
-              color: _isVehicleHalted
-                  ? const Color(0xFF78350F) // Deep amber-brown for stop alert
-                  : SahyanColors.primaryDark,
+              color: SahyanColors.primaryDark,
               borderRadius: BorderRadius.circular(12),
-              border: _isVehicleHalted
-                  ? Border.all(color: const Color(0xFFF59E0B), width: 1.2)
-                  : null,
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Stop/Halt pulsing badge or connection health dot
-                if (_isVehicleHalted)
-                  Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF59E0B),
-                      shape: BoxShape.circle,
-                    ),
-                  )
-                else
-                  _buildConnectionHealthDot(),
-                const SizedBox(width: 8),
-
-                Expanded(
-                  child: Text(
+                _buildConnectionHealthDot(),
+                if (_isLiveGps) ...[
+                  const SizedBox(height: 4),
+                  Text(
                     _isVehicleHalted
-                        ? 'Vehicle Halted · Limbdi Toll'
-                        : (_liveSpeedKmh > 15
-                            ? 'In Transit · ${_liveSpeedKmh.toStringAsFixed(0)} km/h · ETA $_remainingMins mins'
-                            : (_driverPosition != null
-                                ? '${_remainingKm.toStringAsFixed(1)} km away · $_remainingMins mins'
-                                : 'Awaiting driver location update...')),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 0.2,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                        ? 'Vehicle stopped'
+                        : '${_liveSpeedKmh.toStringAsFixed(0)} km/h · ETA unavailable',
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
                   ),
-                ),
-
-                // Live speed or Stop indicator pill
-                if (_isVehicleHalted)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
+                  if (_hasRouteCoordinates)
+                    Text(
+                      '${_remainingKm.toStringAsFixed(1)} km straight-line distance to drop-off',
+                      style: const TextStyle(color: Colors.white, fontSize: 11),
                     ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Text(
-                      'HALTED',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  )
-                else if (_liveSpeedKmh > 15)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: SahyanColors.primaryMint.withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: SahyanColors.primaryMint.withValues(alpha: 0.6),
-                        width: 1.0,
-                      ),
-                    ),
-                    child: Text(
-                      'In Transit · ${_liveSpeedKmh.toStringAsFixed(0)} km/h',
-                      style: const TextStyle(
-                        color: SahyanColors.primaryMint,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ),
+                ],
               ],
             ),
           ),
@@ -935,10 +706,7 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
     Color color;
     String label;
 
-    if (_useSimulation) {
-      color = SahyanColors.primaryMint.withValues(alpha: 0.7);
-      label = 'Simulated Preview';
-    } else if (_isLiveGps) {
+    if (_isLiveGps) {
       color = const Color(0xFF10B981); // Emerald Green
       label = 'Live GPS';
     } else if (_isDegradedGps) {
@@ -949,7 +717,7 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
       label = 'Stale GPS (${_locationAgeSeconds}s ago)';
     } else {
       color = SahyanColors.textMuted;
-      label = 'Awaiting GPS Fix';
+      label = 'Waiting for driver location';
     }
 
     return Row(
@@ -961,13 +729,15 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 5),
-        Text(
-          label,
-          style: TextStyle(
-            color: color,
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.3,
+        Flexible(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 0.3,
+            ),
           ),
         ),
       ],
@@ -1056,14 +826,7 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
             children: [
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Calling driver ($driver)...'),
-                        backgroundColor: SahyanColors.primaryDark,
-                      ),
-                    );
-                  },
+                  onPressed: () => callJourneyPartner(context, ref, widget.booking),
                   icon: const Icon(Icons.phone_outlined, size: 16),
                   label: const Text('Call'),
                   style: OutlinedButton.styleFrom(
@@ -1082,8 +845,8 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () => context.push(
-                    '/messages/${widget.booking?.id ?? "conv-1"}',
+                  onPressed: widget.booking == null ? null : () => context.push(
+                    '/messages/${widget.booking?.id ?? ""}',
                   ),
                   icon: const Icon(Icons.chat_bubble_outline_rounded, size: 16),
                   label: const Text('Chat'),
@@ -1103,24 +866,7 @@ class _LiveRideTrackingScreenState extends State<LiveRideTrackingScreen>
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () {
-                    final bookingId = widget.booking?.id ?? 'active-trip';
-                    Clipboard.setData(
-                      ClipboardData(
-                        text:
-                            'https://sahyan.app/live-tracking/track-live?bookingId=$bookingId',
-                      ),
-                    );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Live tracking link copied to clipboard.',
-                        ),
-                        backgroundColor: SahyanColors.primaryDark,
-                        duration: Duration(seconds: 2),
-                      ),
-                    );
-                  },
+                  onPressed: () => shareJourneyDetails(context, ref, widget.booking),
                   icon: const Icon(Icons.share_outlined, size: 16),
                   label: const Text('Share'),
                   style: OutlinedButton.styleFrom(

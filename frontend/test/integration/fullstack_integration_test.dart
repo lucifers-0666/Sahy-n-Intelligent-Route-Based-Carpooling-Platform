@@ -196,8 +196,8 @@ void main() {
           createdAt: DateTime.now(),
         );
 
-        expect(bookingWithoutPin.securityPin.length, 4);
-        expect(int.tryParse(bookingWithoutPin.securityPin), isNotNull);
+        expect(bookingWithoutPin.securityPin, isEmpty);
+        expect(bookingWithoutPin.hasBoardingPin, isFalse);
         expect(bookingWithoutPin.isAccepted, true);
       },
     );

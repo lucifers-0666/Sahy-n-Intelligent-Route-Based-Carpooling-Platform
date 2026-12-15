@@ -1,17 +1,12 @@
-import 'dart:io';
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart' as fmap;
 import 'package:latlong2/latlong.dart' as ll;
 import 'package:sahyan/app/theme/app_theme.dart';
 import 'package:sahyan/core/services/map_provider_config.dart';
 import 'package:sahyan/core/services/route_service.dart';
-import 'package:sahyan/core/services/sahyan_tile_provider.dart';
-import 'package:sahyan/features/trip/presentation/screens/live_ride_tracking_screen.dart';
-import 'package:sahyan/features/vehicles/domain/vehicle_type.dart';
+import 'sahyan_map_tiles.dart';
 import 'package:sahyan/shared/models/location_model.dart';
-import 'package:sahyan/shared/widgets/sahyan_3d_vehicle_marker.dart';
 import 'package:sahyan/shared/widgets/sahyan_route_map.dart';
 
 /// Full-screen expandable route map sheet inspired by Uber and Apple Maps navigation.
@@ -77,8 +72,7 @@ class FullScreenRouteMapSheet extends StatefulWidget {
       _FullScreenRouteMapSheetState();
 }
 
-class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
-    with TickerProviderStateMixin {
+class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet> {
   late final fmap.MapController _mapController;
   bool _isMapReady = false;
   late MapProviderType _selectedProviderType;
@@ -87,11 +81,6 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
 
   // 3D perspective and live vehicle animation state
   bool _is3DTilt = false;
-  AnimationController? _vehicleAnimController;
-  ll.LatLng? _simVehiclePos;
-  double _simVehicleHeading = 0.0;
-  final bool _isVehicleStopped = false;
-
   List<ll.LatLng> get _effectivePolylinePoints {
     if (_fetchedPolylinePoints.isNotEmpty) {
       return _fetchedPolylinePoints;
@@ -109,65 +98,22 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
       MapProviderConfig.providers[_selectedProviderType] ??
       MapProviderConfig.activeConfig;
 
-  bool get _isTestingEnvironment {
-    if (kIsWeb) return true;
-    try {
-      return Platform.environment.containsKey('FLUTTER_TEST');
-    } catch (_) {
-      return false;
-    }
-  }
+  bool get _isTestingEnvironment => WidgetsBinding.instance.runtimeType
+      .toString()
+      .contains('TestWidgetsFlutterBinding');
 
   @override
   void initState() {
     super.initState();
     _selectedProviderType = MapProviderConfig.currentProvider;
     _mapController = fmap.MapController();
-    _initVehicleAnimation();
     if (widget.polylinePoints.length < 50) {
       _fetchRoadRouteIfNeeded();
     }
   }
 
-  void _initVehicleAnimation() {
-    if (_isTestingEnvironment) return;
-    _vehicleAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 18),
-    )..addListener(_onVehicleAnimTick);
-    _vehicleAnimController?.repeat();
-  }
-
-  void _onVehicleAnimTick() {
-    final points = _effectivePolylinePoints;
-    if (points.length < 2) return;
-    final progress = _vehicleAnimController?.value ?? 0.0;
-    final floatIndex = progress * (points.length - 1);
-    final baseIndex = floatIndex.floor().clamp(0, points.length - 2);
-    final frac = floatIndex - baseIndex;
-
-    final p1 = points[baseIndex];
-    final p2 = points[baseIndex + 1];
-
-    final lat = p1.latitude + (p2.latitude - p1.latitude) * frac;
-    final lng = p1.longitude + (p2.longitude - p1.longitude) * frac;
-
-    final dLat = p2.latitude - p1.latitude;
-    final dLng = p2.longitude - p1.longitude;
-    final headingRad = math.atan2(dLng, dLat);
-    final headingDeg = (headingRad * 180.0 / math.pi + 360.0) % 360.0;
-
-    if (mounted) {
-      setState(() {
-        _simVehiclePos = ll.LatLng(lat, lng);
-        _simVehicleHeading = headingDeg;
-      });
-    }
-  }
-
   @override
   void dispose() {
-    _vehicleAnimController?.dispose();
     _mapController.dispose();
     super.dispose();
   }
@@ -430,25 +376,6 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
       );
     }
 
-    // 3D Moving Vehicle Marker with Isometric Heading
-    if (_simVehiclePos != null) {
-      markers.add(
-        fmap.Marker(
-          point: _simVehiclePos!,
-          width: 60,
-          height: 60,
-          alignment: Alignment.center,
-          child: Sahyan3DVehicleMarker(
-            vehicleTypeCode: widget.vehicleTypeCode ?? 'sedan',
-            heading: _simVehicleHeading,
-            isStopped: _isVehicleStopped,
-            speedKmh: _isVehicleStopped ? 0.0 : 68.0,
-            size: 60.0,
-          ),
-        ),
-      );
-    }
-
     return markers;
   }
 
@@ -471,8 +398,10 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
 
   ll.LatLng _getInitialCenter() {
     final o = ll.LatLng(widget.origin.latitude, widget.origin.longitude);
-    final d =
-        ll.LatLng(widget.destination.latitude, widget.destination.longitude);
+    final d = ll.LatLng(
+      widget.destination.latitude,
+      widget.destination.longitude,
+    );
     final hasO = _isValidCoord(o);
     final hasD = _isValidCoord(d);
 
@@ -495,7 +424,9 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
   }
 
   void _showCartoKeyDialog() {
-    final controller = TextEditingController(text: MapProviderConfig.cartoApiKey);
+    final controller = TextEditingController(
+      text: MapProviderConfig.cartoApiKey,
+    );
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -538,7 +469,10 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
                   borderRadius: BorderRadius.circular(10),
                   borderSide: const BorderSide(color: SahyanColors.border),
                 ),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
               ),
               style: const TextStyle(fontSize: 13, fontFamily: 'monospace'),
             ),
@@ -547,7 +481,10 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel', style: TextStyle(color: SahyanColors.textMuted)),
+            child: const Text(
+              'Cancel',
+              style: TextStyle(color: SahyanColors.textMuted),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
@@ -561,7 +498,9 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
                 });
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('CARTO API Key activated. Switched to Sahyān Road.'),
+                    content: Text(
+                      'CARTO API Key activated. Switched to Sahyān Road.',
+                    ),
                     backgroundColor: SahyanColors.primaryDark,
                   ),
                 );
@@ -570,7 +509,9 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
             style: ElevatedButton.styleFrom(
               backgroundColor: SahyanColors.primaryDark,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
             ),
             child: const Text('Apply Key'),
           ),
@@ -599,7 +540,9 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
               child: Icon(
                 icon,
                 size: 20,
-                color: isActive ? SahyanColors.primaryMint : SahyanColors.primaryDark,
+                color: isActive
+                    ? SahyanColors.primaryMint
+                    : SahyanColors.primaryDark,
               ),
             ),
           ),
@@ -623,18 +566,7 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
         },
       ),
       children: [
-        fmap.TileLayer(
-          key: ValueKey(_selectedProviderType),
-          urlTemplate: _activeTileConfig.urlTemplate,
-          fallbackUrl: _activeTileConfig.fallbackUrl,
-          subdomains: _activeTileConfig.subdomains,
-          userAgentPackageName: _activeTileConfig.userAgentPackageName,
-          maxZoom: _activeTileConfig.maxZoom.toDouble(),
-          tileProvider: SahyanTileProvider.create(),
-          errorTileCallback: (tile, error, stackTrace) {
-            debugPrint('TILE LOAD ERROR in full_screen_map: $error');
-          },
-        ),
+        SahyanMapTiles(config: _activeTileConfig),
         fmap.PolylineLayer(polylines: _buildPolylines()),
         fmap.MarkerLayer(markers: _buildMarkers()),
       ],
@@ -684,7 +616,10 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
             right: 0,
             child: SafeArea(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
@@ -766,10 +701,7 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
               decoration: BoxDecoration(
                 color: SahyanColors.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: SahyanColors.border,
-                  width: 0.8,
-                ),
+                border: Border.all(color: SahyanColors.border, width: 0.8),
                 boxShadow: const [
                   BoxShadow(
                     color: Color(0x1E14241C),
@@ -786,7 +718,9 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
                     icon: _is3DTilt
                         ? Icons.view_in_ar_rounded
                         : Icons.threed_rotation_rounded,
-                    tooltip: _is3DTilt ? 'Reset 2D View' : '3D Driving Tilt (45°)',
+                    tooltip: _is3DTilt
+                        ? 'Reset 2D View'
+                        : '3D Driving Tilt (45°)',
                     isActive: _is3DTilt,
                     onTap: () {
                       setState(() {
@@ -794,7 +728,11 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
                       });
                     },
                   ),
-                  const Divider(height: 1, thickness: 0.8, color: SahyanColors.border),
+                  const Divider(
+                    height: 1,
+                    thickness: 0.8,
+                    color: SahyanColors.border,
+                  ),
 
                   // 2. Map Style Switcher
                   PopupMenuButton<String>(
@@ -857,7 +795,11 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
                         value: 'config_carto',
                         child: Row(
                           children: [
-                            Icon(Icons.key_rounded, size: 18, color: SahyanColors.primaryDark),
+                            Icon(
+                              Icons.key_rounded,
+                              size: 18,
+                              color: SahyanColors.primaryDark,
+                            ),
                             SizedBox(width: 10),
                             Text(
                               'Configure CARTO Key...',
@@ -881,7 +823,11 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
                       ),
                     ),
                   ),
-                  const Divider(height: 1, thickness: 0.8, color: SahyanColors.border),
+                  const Divider(
+                    height: 1,
+                    thickness: 0.8,
+                    color: SahyanColors.border,
+                  ),
 
                   // 3. Fit Route Bounds Button
                   _buildDockButton(
@@ -889,7 +835,11 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
                     tooltip: 'Fit Route Bounds',
                     onTap: _fitRouteBounds,
                   ),
-                  const Divider(height: 1, thickness: 0.8, color: SahyanColors.border),
+                  const Divider(
+                    height: 1,
+                    thickness: 0.8,
+                    color: SahyanColors.border,
+                  ),
 
                   // 4. Zoom In
                   _buildDockButton(
@@ -897,7 +847,11 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
                     tooltip: 'Zoom In',
                     onTap: _zoomIn,
                   ),
-                  const Divider(height: 1, thickness: 0.8, color: SahyanColors.border),
+                  const Divider(
+                    height: 1,
+                    thickness: 0.8,
+                    color: SahyanColors.border,
+                  ),
 
                   // 5. Zoom Out
                   _buildDockButton(
@@ -1082,57 +1036,6 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
                         }).toList(),
                       ),
                     ],
-
-                    // ─── Prominent "Start Navigation" Button ────────────────
-                    const SizedBox(height: 14),
-                    SizedBox(
-                      width: double.infinity,
-                      height: 48,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (ctx) => LiveRideTrackingScreen(
-                                originName: widget.origin.name.isNotEmpty
-                                    ? widget.origin.name
-                                    : 'ISCON Cross Road, Ahmedabad',
-                                destinationName: widget.destination.name.isNotEmpty
-                                    ? widget.destination.name
-                                    : 'Kalawad Road, Rajkot',
-                                driverName: 'Rohit Patel',
-                                driverRating: 4.92,
-                                vehicleInfo: 'Honda City ZX · GJ03AB1234',
-                                vehicleType: VehicleType.sedan,
-                                rideId: 'demo-ahmedabad-rajkot-corridor',
-                              ),
-                            ),
-                          );
-                        },
-                        icon: const Icon(
-                          Icons.navigation_rounded,
-                          color: Colors.white,
-                          size: 20,
-                        ),
-                        label: const Text(
-                          'Start Navigation',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: SahyanColors.primaryDark,
-                          foregroundColor: Colors.white,
-                          elevation: 3,
-                          shadowColor: const Color(0x3314241C),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -1156,8 +1059,9 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
           Icon(
             icon,
             size: 18,
-            color:
-                isSelected ? SahyanColors.primaryDark : SahyanColors.textMuted,
+            color: isSelected
+                ? SahyanColors.primaryDark
+                : SahyanColors.textMuted,
           ),
           const SizedBox(width: 10),
           Text(
@@ -1165,8 +1069,9 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
             style: TextStyle(
               fontSize: 13,
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              color:
-                  isSelected ? SahyanColors.primaryDark : SahyanColors.textMain,
+              color: isSelected
+                  ? SahyanColors.primaryDark
+                  : SahyanColors.textMain,
             ),
           ),
           if (isSelected) ...[
@@ -1182,4 +1087,3 @@ class _FullScreenRouteMapSheetState extends State<FullScreenRouteMapSheet>
     );
   }
 }
-

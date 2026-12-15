@@ -555,6 +555,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           backgroundColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
+          systemOverlayStyle: isDark
+              ? SystemUiOverlayStyle.light
+              : SystemUiOverlayStyle.dark,
           leading: IconButton(
             icon: Icon(Icons.arrow_back, size: 22, color: textColor),
             onPressed: () {
@@ -596,68 +599,32 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       const Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [SahyanLogo.mark(size: 34)],
+                        children: [SahyanLogo.horizontal(size: 30)],
                       ),
                       const SizedBox(height: 18),
 
-                      // Step Progress Indicator
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 8,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? AppColors.darkSurface
-                                : Colors.white,
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: isDark
-                                  ? AppColors.darkSurfaceHigh
-                                  : AppColors.border,
+                      Semantics(
+                        label: 'Step $_currentStep of 2',
+                        child: Wrap(
+                          spacing: 16,
+                          runSpacing: 8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            _StepBadge(
+                              stepNumber: 1,
+                              label: 'Basic Details',
+                              isActive: _currentStep == 1,
+                              isComplete: _currentStep > 1,
+                              isDark: isDark,
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.04),
-                                blurRadius: 10,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _StepBadge(
-                                stepNumber: 1,
-                                label: 'Basic Details',
-                                isActive: _currentStep == 1,
-                                isComplete: _currentStep > 1,
-                                isDark: isDark,
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                ),
-                                child: Icon(
-                                  Icons.arrow_forward,
-                                  size: 14,
-                                  color: isDark
-                                      ? AppColors.darkMuted
-                                      : AppColors.mutedLight,
-                                ),
-                              ),
-                              _StepBadge(
-                                stepNumber: 2,
-                                label: 'Preferences & Role',
-                                isActive: _currentStep == 2,
-                                isComplete: false,
-                                isDark: isDark,
-                              ),
-                            ],
-                          ),
+                            _StepBadge(
+                              stepNumber: 2,
+                              label: 'Preferences & Role',
+                              isActive: _currentStep == 2,
+                              isComplete: false,
+                              isDark: isDark,
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: 20),
@@ -802,8 +769,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               keyboardType: TextInputType.emailAddress,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
-              helperText:
-                  'Why we ask: for monthly trip statements and tax receipts.',
+              helperText: context.l10n.emailWhyWeAsk,
               errorText: showEmailError ? 'Enter a valid email address.' : null,
               isValid: _isEmailValid,
             ),
@@ -818,8 +784,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               isPassword: true,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.newPassword],
-              helperText:
-                  'Why we ask: sign in without waiting for SMS on other devices.',
+              helperText: context.l10n.passwordWhyWeAsk,
               errorText: showPasswordError
                   ? 'Password must satisfy security rules.'
                   : null,
@@ -1074,13 +1039,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'G',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: const Color(0xFF4285F4),
-                    ),
+                  Image.asset(
+                    'assets/branding/google_g.png',
+                    width: 20,
+                    height: 20,
+                    excludeFromSemantics: true,
                   ),
                   const SizedBox(width: 10),
                   Text(

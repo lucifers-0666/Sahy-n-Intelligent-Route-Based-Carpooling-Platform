@@ -79,9 +79,13 @@ class TransactionModel {
     return TransactionModel(
       id: json['_id']?.toString() ?? '',
       bookingId: bId,
-      amount: (json['amount'] is num) ? (json['amount'] as num).toDouble() : 0.0,
+      amount: (json['amount'] is num)
+          ? (json['amount'] as num).toDouble()
+          : 0.0,
       currency: json['currency']?.toString() ?? 'INR',
-      platformFee: (json['platformFee'] is num) ? (json['platformFee'] as num).toDouble() : 0.0,
+      platformFee: (json['platformFee'] is num)
+          ? (json['platformFee'] as num).toDouble()
+          : 0.0,
       paymentMethod: json['paymentMethod']?.toString() ?? 'upi',
       status: parseStatus(json['status']?.toString()),
       isSandbox: json['isSandbox'] ?? true,
@@ -90,11 +94,12 @@ class TransactionModel {
       pickupName: pickup,
       dropName: drop,
       driverName: driverObj is Map ? driverObj['name']?.toString() : null,
-      passengerName: passengerObj is Map ? passengerObj['name']?.toString() : null,
+      passengerName: passengerObj is Map
+          ? passengerObj['name']?.toString()
+          : null,
       createdAt: json['createdAt'] != null
           ? DateTime.tryParse(json['createdAt'].toString()) ?? DateTime.now()
           : DateTime.now(),
     );
   }
 }
-

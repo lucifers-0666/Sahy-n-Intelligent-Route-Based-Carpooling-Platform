@@ -203,7 +203,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
-                                  'Change Photo / Choose Avatar',
+                                  'Change photo or avatar',
                                   style: AppTypography.caption.copyWith(
                                     color: AppColors.primaryForest,
                                     fontWeight: FontWeight.w700,

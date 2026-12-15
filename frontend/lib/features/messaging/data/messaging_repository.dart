@@ -23,23 +23,16 @@ abstract class MessagingRepository {
 
 class MessagingRepositoryImpl implements MessagingRepository {
   final ApiClient apiClient;
-
   MessagingRepositoryImpl({required this.apiClient});
-
   @override
   Future<List<Conversation>> getConversations() async {
-    try {
-      final response = await apiClient.get('/messages');
-      if (response['success'] == true && response['data'] is List) {
-        return (response['data'] as List)
-            .map((item) => Conversation.fromJson(item as Map<String, dynamic>))
-            .toList();
-      }
-      return [];
-    } catch (_) {
-      // Graceful fallback for demo or test environments
-      return _getFallbackConversations();
+    final response = await apiClient.get('/messages');
+    if (response['success'] != true || response['data'] is! List) {
+      throw ApiException('Conversations unavailable');
     }
+    return (response['data'] as List)
+        .map((item) => Conversation.fromJson(Map<String, dynamic>.from(item)))
+        .toList();
   }
 
   @override
@@ -47,22 +40,18 @@ class MessagingRepositoryImpl implements MessagingRepository {
     String bookingId, {
     String? currentUserId,
   }) async {
-    try {
-      final response = await apiClient.get('/messages/$bookingId');
-      if (response['success'] == true && response['data'] is List) {
-        return (response['data'] as List)
-            .map(
-              (item) => ChatMessage.fromJson(
-                item as Map<String, dynamic>,
-                currentUserId: currentUserId,
-              ),
-            )
-            .toList();
-      }
-      return [];
-    } catch (_) {
-      return _getFallbackMessages(bookingId);
+    final response = await apiClient.get('/messages/$bookingId');
+    if (response['success'] != true || response['data'] is! List) {
+      throw ApiException('Messages unavailable');
     }
+    return (response['data'] as List)
+        .map(
+          (item) => ChatMessage.fromJson(
+            Map<String, dynamic>.from(item),
+            currentUserId: currentUserId,
+          ),
+        )
+        .toList();
   }
 
   @override
@@ -71,91 +60,16 @@ class MessagingRepositoryImpl implements MessagingRepository {
     required String text,
     String? currentUserId,
   }) async {
-    try {
-      final response = await apiClient.post(
-        '/messages',
-        body: {'bookingId': bookingId, 'text': text},
-      );
-      if (response['success'] == true && response['data'] != null) {
-        return ChatMessage.fromJson(
-          response['data'] as Map<String, dynamic>,
-          currentUserId: currentUserId,
-        );
-      }
-    } catch (_) {
-      // Fallback
-    }
-
-    return ChatMessage(
-      id: 'local-${DateTime.now().millisecondsSinceEpoch}',
-      conversationId: bookingId,
-      senderId: currentUserId ?? 'me',
-      text: text,
-      timestamp: DateTime.now(),
-      isMe: true,
-      status: 'sent',
+    final response = await apiClient.post(
+      '/messages',
+      body: {'bookingId': bookingId, 'text': text},
     );
-  }
-
-  List<Conversation> _getFallbackConversations() {
-    return [
-      Conversation(
-        id: 'conv-1',
-        bookingId: 'booking-1',
-        participantName: 'Karan Patel',
-        participantRole: 'Driver',
-        routeSummary: 'Ahmedabad to Vadodara',
-        lastMessage:
-            'I have arrived near Iscon Cross Roads service lane. Blue Creta.',
-        lastMessageTime: DateTime.now().subtract(const Duration(minutes: 5)),
-        unreadCount: 1,
-        phone: '+91 98765 43210',
-      ),
-      Conversation(
-        id: 'conv-2',
-        bookingId: 'booking-2',
-        participantName: 'Priya Shah',
-        participantRole: 'Passenger',
-        routeSummary: 'Gandhinagar to GIFT City',
-        lastMessage: 'Thanks for the ride today! Will book again tomorrow.',
-        lastMessageTime: DateTime.now().subtract(const Duration(hours: 3)),
-        unreadCount: 0,
-        phone: '+91 98123 45678',
-      ),
-    ];
-  }
-
-  List<ChatMessage> _getFallbackMessages(String bookingId) {
-    return [
-      ChatMessage(
-        id: 'm-1',
-        conversationId: bookingId,
-        senderId: 'driver',
-        text:
-            'Hello! Please confirm if you will be at the pickup point by 08:30 AM.',
-        timestamp: DateTime.now().subtract(const Duration(minutes: 25)),
-        isMe: false,
-        status: 'read',
-      ),
-      ChatMessage(
-        id: 'm-2',
-        conversationId: bookingId,
-        senderId: 'me',
-        text:
-            'Yes Karan, I am 2 minutes away, walking towards the bus shelter.',
-        timestamp: DateTime.now().subtract(const Duration(minutes: 15)),
-        isMe: true,
-        status: 'delivered',
-      ),
-      ChatMessage(
-        id: 'm-3',
-        conversationId: bookingId,
-        senderId: 'driver',
-        text: 'I have arrived near Iscon Cross Roads service lane. Blue Creta.',
-        timestamp: DateTime.now().subtract(const Duration(minutes: 5)),
-        isMe: false,
-        status: 'delivered',
-      ),
-    ];
+    if (response['success'] != true || response['data'] is! Map) {
+      throw ApiException('Message not sent');
+    }
+    return ChatMessage.fromJson(
+      Map<String, dynamic>.from(response['data']),
+      currentUserId: currentUserId,
+    );
   }
 }

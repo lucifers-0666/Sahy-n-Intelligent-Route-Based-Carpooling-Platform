@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import '../../../../app/config/app_region.dart';
-import '../../../../app/theme/app_colors.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/location/data/providers/geolocator_provider.dart';
 import '../../../../core/location/domain/gps_provider.dart';
 import '../../../../core/network/api_config.dart';
@@ -56,13 +56,7 @@ class HeroSearchCard extends StatefulWidget {
     required this.selectedSeats,
     required this.onSeatsChanged,
     required this.onSearch,
-    this.popularCorridors = const [
-      {'from': 'Bhuj', 'to': 'Ahmd', 'price': 150},
-      {'from': 'Ahmedabad', 'to': 'Vadodara', 'price': 150},
-      {'from': 'Surat', 'to': 'Mumbai', 'price': 380},
-      {'from': 'Gandhinagar', 'to': 'Ahmedabad', 'price': 80},
-      {'from': 'Rajkot', 'to': 'Ahmedabad', 'price': 250},
-    ],
+    this.popularCorridors = const [],
     this.onTapPickup,
     this.onTapDestination,
     this.onSelectPickupOnMap,
@@ -442,137 +436,36 @@ class _HeroSearchCardState extends State<HeroSearchCard> {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final primaryAccent = isDark ? tokens.mint : tokens.brand;
     final formattedTime = widget.selectedTime.format(context);
     final formattedDate = _formatDate(widget.selectedDate, context);
 
     return BentoContainer(
-      padding: const EdgeInsets.all(20),
-      borderRadius: BorderRadius.circular(24),
-      color: AppColors.white,
-      borderSide: const BorderSide(color: AppColors.border, width: 0.8),
+      padding: const EdgeInsets.all(14),
+      borderRadius: BorderRadius.circular(18),
+      color: tokens.card,
+      borderSide: BorderSide(color: tokens.border, width: 0.8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // A. Header Row: Brand Tag, Title, Subtitle + Route Corridor Badge
-          // A. Header Row: Brand Tag, Title, Subtitle + Route Corridor Badge
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.start,
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(minWidth: 160),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 5,
-                          height: 5,
-                          decoration: const BoxDecoration(
-                            color: AppColors.deepEmerald,
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                        const SizedBox(width: 5),
-                        const Text(
-                          'SAHYĀN',
-                          style: TextStyle(
-                            fontFamily: 'Plus Jakarta Sans',
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: AppColors.deepEmerald,
-                            letterSpacing: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      context.l10n.whereHeading,
-                      style: const TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: -0.4,
-                        color: AppColors.primaryText,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      context.l10n.findRideAlongRoute,
-                      style: const TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.mutedText,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4.5,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: AppColors.softMint.withValues(alpha: 0.6),
-                    width: 0.8,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: const BoxDecoration(
-                        color: AppColors.deepEmerald,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      context.l10n.p2pCorridor,
-                      style: const TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.deepEmerald,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 16),
-
           // B. Unified Connected Journey Location Card
           JourneyLocationCard(
+            compact: true,
             pickupController: widget.originController,
             destinationController: widget.destinationController,
             pickupFocusNode: _originFocusNode,
             destinationFocusNode: _destFocusNode,
-            pickupLabel: 'PICKUP LOCATION',
-            destinationLabel: 'DESTINATION HUB',
-            pickupPrefix: 'FROM',
-            destinationPrefix: 'TO',
-            pickupHint: 'Enter pickup hub or address...',
-            destinationHint: 'Where to? (Destination)...',
-            surfaceColor: const Color(0xFFF8FAF8),
-            borderColor: AppColors.border,
+            pickupLabel: context.l10n.fromLabel,
+            destinationLabel: context.l10n.toLabel,
+            pickupPrefix: '',
+            destinationPrefix: '',
+            pickupHint: context.l10n.pickupSearchHint,
+            destinationHint: context.l10n.destinationSearchHint,
+            emeraldColor: primaryAccent,
+            surfaceColor: isDark ? tokens.surfaceHigh : const Color(0xFFF8FAF8),
+            borderColor: tokens.border,
             onSwap: _handleSwap,
             onUseCurrentLocation: _handleGpsCurrentLocation,
             isGpsLoading: _isGpsLocating,
@@ -582,7 +475,8 @@ class _HeroSearchCardState extends State<HeroSearchCard> {
                 widget.onSelectDestinationOnMap ?? widget.onTapDestination,
             isPickupReadOnly:
                 !widget.enableInlineAutocomplete && widget.onTapPickup != null,
-            isDestinationReadOnly: !widget.enableInlineAutocomplete &&
+            isDestinationReadOnly:
+                !widget.enableInlineAutocomplete &&
                 widget.onTapDestination != null,
             onTapPickup: () {
               if (!widget.enableInlineAutocomplete &&
@@ -620,169 +514,40 @@ class _HeroSearchCardState extends State<HeroSearchCard> {
 
           const SizedBox(height: 14),
 
-          // D. Frequent Highway Corridors
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  context.l10n.frequentCorridors.toUpperCase(),
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: 'Plus Jakarta Sans',
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.mutedText,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                width: 4,
-                height: 4,
-                decoration: const BoxDecoration(
-                  color: AppColors.softMint,
-                  shape: BoxShape.circle,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            physics: const BouncingScrollPhysics(),
-            child: Row(
-              children: widget.popularCorridors.map((c) {
-                final label = '${c['from']} → ${c['to']}';
-                final price = '₹${c['price']}';
-                final isSelected = widget.originController.text == c['from'] &&
-                    widget.destinationController.text == c['to'];
-
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Material(
-                    color: isSelected
-                        ? AppColors.primaryLight
-                        : AppColors.lightSurface,
-                    borderRadius: BorderRadius.circular(12),
-                    child: InkWell(
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        widget.onSelectCorridor(c);
-                        if (_activeField != _ActiveLocationField.none) {
-                          _dismissSuggestions();
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      splashColor: AppColors.softMint.withValues(alpha: 0.2),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: isSelected
-                                ? AppColors.deepEmerald
-                                : AppColors.border,
-                            width: isSelected ? 1.2 : 0.8,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              label,
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: isSelected
-                                    ? AppColors.deepEmerald
-                                    : AppColors.primaryText,
-                                letterSpacing: -0.1,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 5,
-                                vertical: 1.5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? AppColors.white
-                                    : AppColors.primaryLight,
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: Text(
-                                price,
-                                style: const TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.deepEmerald,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                );
-              }).toList(),
-            ),
-          ),
-
-          const SizedBox(height: 14),
-
-          // E. Separate Tappable Summary Rows for Date/Time & Passengers
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.lightSurface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border, width: 0.8),
-            ),
-            child: Column(
-              children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final controls = [
                 _SummarySelectionRow(
                   icon: Icons.calendar_today_rounded,
-                  label: context.l10n.travelDateTime.toUpperCase(),
+                  label: context.l10n.travelDateTime,
                   value: '$formattedDate · $formattedTime',
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    if (widget.onOpenDateTime != null) {
-                      widget.onOpenDateTime!();
-                    } else {
-                      widget.onPickDateTime();
-                    }
-                  },
-                ),
-                const Divider(
-                  height: 1,
-                  thickness: 0.8,
-                  color: AppColors.border,
+                  onTap: widget.onOpenDateTime ?? widget.onPickDateTime,
                 ),
                 _SummarySelectionRow(
                   icon: Icons.people_outline_rounded,
-                  label: context.l10n.passengers.toUpperCase(),
+                  label: context.l10n.passengers,
                   value: context.l10n.seatsCount(widget.selectedSeats),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    if (widget.onOpenPassengers != null) {
-                      widget.onOpenPassengers!();
-                    } else {
-                      widget.onSeatsChanged(
-                        widget.selectedSeats >= 6 ? 1 : widget.selectedSeats + 1,
-                      );
-                    }
-                  },
+                  onTap:
+                      widget.onOpenPassengers ??
+                      () => widget.onSeatsChanged(
+                        widget.selectedSeats >= 6
+                            ? 1
+                            : widget.selectedSeats + 1,
+                      ),
                 ),
-              ],
-            ),
+              ];
+              if (MediaQuery.textScalerOf(context).scale(1) > 1.3) {
+                return Column(children: controls);
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(child: controls[0]),
+                  const SizedBox(width: 8),
+                  Expanded(child: controls[1]),
+                ],
+              );
+            },
           ),
 
           const SizedBox(height: 16),
@@ -794,10 +559,12 @@ class _HeroSearchCardState extends State<HeroSearchCard> {
             onTapCancel: () => setState(() => _isSearchPressed = false),
             child: AnimatedScale(
               scale: _isSearchPressed ? 0.98 : 1.0,
-              duration: const Duration(milliseconds: 100),
+              duration: Duration(
+                milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 100,
+              ),
               child: SizedBox(
                 width: double.infinity,
-                height: 52,
+
                 child: ElevatedButton(
                   onPressed: widget.isLoading ? null : widget.onSearch,
                   style: ElevatedButton.styleFrom(
@@ -805,6 +572,11 @@ class _HeroSearchCardState extends State<HeroSearchCard> {
                     foregroundColor: Colors.white,
                     disabledBackgroundColor: AppColors.deepEmerald.withValues(
                       alpha: 0.6,
+                    ),
+                    minimumSize: const Size.fromHeight(52),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
                     ),
                     elevation: 0,
                     shadowColor: Colors.transparent,
@@ -836,8 +608,7 @@ class _HeroSearchCardState extends State<HeroSearchCard> {
                             Flexible(
                               child: Text(
                                 context.l10n.findMatchingRides,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   fontFamily: 'Plus Jakarta Sans',
                                   fontSize: 15.5,
@@ -866,21 +637,22 @@ class _HeroSearchCardState extends State<HeroSearchCard> {
 
   Widget _buildConnectedSuggestionsDropdown() {
     final isOrigin = _activeField == _ActiveLocationField.origin;
-    final title = isOrigin
-        ? 'PICKUP CORRIDORS & HUBS'
-        : 'DESTINATION HUBS';
+    final title = isOrigin ? 'PICKUP CORRIDORS & HUBS' : 'DESTINATION HUBS';
 
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final primaryAccent = isDark ? tokens.mint : tokens.brand;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: tokens.card,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: AppColors.deepEmerald.withValues(alpha: 0.35),
+          color: primaryAccent.withValues(alpha: 0.35),
           width: 1.0,
         ),
         boxShadow: [
           BoxShadow(
-            color: AppColors.primaryText.withValues(alpha: 0.08),
+            color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.08),
             blurRadius: 16,
             offset: const Offset(0, 5),
           ),
@@ -988,8 +760,7 @@ class _HeroSearchCardState extends State<HeroSearchCard> {
                                     height: 14,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      valueColor:
-                                          AlwaysStoppedAnimation<Color>(
+                                      valueColor: AlwaysStoppedAnimation<Color>(
                                         AppColors.deepEmerald,
                                       ),
                                     ),
@@ -1037,11 +808,7 @@ class _HeroSearchCardState extends State<HeroSearchCard> {
                 ),
               ),
             ),
-            const Divider(
-              height: 12,
-              thickness: 0.6,
-              color: AppColors.border,
-            ),
+            const Divider(height: 12, thickness: 0.6, color: AppColors.border),
           ],
 
           // Suggestions List / States
@@ -1181,66 +948,46 @@ class _SummarySelectionRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.sahyanTokens;
+    final primaryAccent = context.isDark ? tokens.mint : tokens.brand;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  icon,
-                  size: 18,
-                  color: AppColors.deepEmerald,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 64),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Text(
-                      label,
-                      style: const TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                        color: AppColors.mutedText,
+                    Icon(icon, size: 18, color: primaryAccent),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: tokens.muted,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      value,
-                      style: const TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.primaryText,
-                        letterSpacing: -0.2,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
-              ),
-              const Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: AppColors.mutedText,
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.ink,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

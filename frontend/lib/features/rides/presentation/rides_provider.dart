@@ -20,8 +20,10 @@ final rideApiRepositoryProvider = Provider<RideRepository>((ref) {
 final ridesRepositoryProvider = rideApiRepositoryProvider;
 
 // Single ride by ID Provider
-final rideByIdProvider =
-    FutureProvider.family<RideModel, String>((ref, id) async {
+final rideByIdProvider = FutureProvider.family<RideModel, String>((
+  ref,
+  id,
+) async {
   final repo = ref.watch(rideApiRepositoryProvider);
   return repo.getRideById(id);
 });
@@ -46,49 +48,45 @@ final corridorsProvider = FutureProvider<List<Map<String, dynamic>>>((
     {
       'from': 'Ahmedabad',
       'to': 'Vadodara',
-      'price': 150,
+
       'fromLat': 23.0225,
       'fromLng': 72.5714,
       'toLat': 22.3072,
       'toLng': 73.1812,
-      'activeDriversCount': 12,
-      'avgSpeedKmh': 94,
+
       'viaHighway': 'NE1',
     },
     {
       'from': 'Mumbai',
       'to': 'Pune',
-      'price': 320,
+
       'fromLat': 19.0760,
       'fromLng': 72.8777,
       'toLat': 18.5204,
       'toLng': 73.8567,
-      'activeDriversCount': 8,
-      'avgSpeedKmh': 88,
+
       'viaHighway': 'NH48',
     },
     {
       'from': 'Delhi',
       'to': 'Jaipur',
-      'price': 450,
+
       'fromLat': 28.6139,
       'fromLng': 77.2090,
       'toLat': 26.9124,
       'toLng': 75.7873,
-      'activeDriversCount': 6,
-      'avgSpeedKmh': 82,
+
       'viaHighway': 'NH48',
     },
     {
       'from': 'Bengaluru',
       'to': 'Mysuru',
-      'price': 280,
+
       'fromLat': 12.9716,
       'fromLng': 77.5946,
       'toLat': 12.2958,
       'toLng': 76.6394,
-      'activeDriversCount': 7,
-      'avgSpeedKmh': 75,
+
       'viaHighway': 'NH275',
     },
   ];
@@ -142,8 +140,16 @@ class RideSearchQuery {
     double? maxContribution,
   }) {
     return RideSearchQuery(
-      originLocation: originLocation ?? this.originLocation,
-      destinationLocation: destinationLocation ?? this.destinationLocation,
+      originLocation:
+          originLocation ??
+          (origin == null || origin == this.origin
+              ? this.originLocation
+              : null),
+      destinationLocation:
+          destinationLocation ??
+          (destination == null || destination == this.destination
+              ? this.destinationLocation
+              : null),
       origin: origin ?? this.origin,
       destination: destination ?? this.destination,
       date: date ?? this.date,

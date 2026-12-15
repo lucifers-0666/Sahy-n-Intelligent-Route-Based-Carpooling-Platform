@@ -15,14 +15,18 @@ class RatingDisplay extends StatelessWidget {
       children: [
         const Icon(Icons.star_rounded, size: 18, color: AppColors.mutedBrass),
         const SizedBox(width: 4),
-        Text(
-          rating.toStringAsFixed(1),
-          style: AppTypography.bodyMedium.copyWith(
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
+        Flexible(
+          child: Text(
+            rating > 0 && reviewCount != 0
+                ? rating.toStringAsFixed(1)
+                : 'Not rated',
+            style: AppTypography.bodyMedium.copyWith(
+              fontWeight: FontWeight.bold,
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
-        if (reviewCount != null) ...[
+        if (reviewCount != null && reviewCount! > 0) ...[
           const SizedBox(width: 3),
           Text('($reviewCount)', style: AppTypography.secondary),
         ],

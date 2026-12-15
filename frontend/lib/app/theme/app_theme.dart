@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'app_colors.dart';
 import 'app_radii.dart';
 import 'app_spacing.dart';
@@ -75,7 +76,14 @@ abstract class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark,
+          systemNavigationBarColor: AppColors.canvasLight,
+          systemNavigationBarIconBrightness: Brightness.dark,
+        ),
         titleTextStyle: AppTypography.sectionHeader.copyWith(
+          color: AppColors.ink,
           fontFamily: _font(locale),
           fontFamilyFallback: _fontFallbacks,
         ),
@@ -170,6 +178,41 @@ abstract class AppTheme {
           borderRadius: BorderRadius.circular(AppRadii.lg),
         ),
       ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.cardLight,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.ink,
+        contentTextStyle: AppTypography.bodyMedium.copyWith(
+          color: AppColors.white,
+          fontFamily: _font(locale),
+          fontFamilyFallback: _fontFallbacks,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.md),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.white
+              : AppColors.mutedLight,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.brand
+              : AppColors.border,
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: AppColors.brand,
+        textColor: AppColors.ink,
+      ),
       extensions: const <ThemeExtension<dynamic>>[SahyanThemeTokens.light],
     );
   }
@@ -181,14 +224,15 @@ abstract class AppTheme {
       fontFamily: _font(locale),
       scaffoldBackgroundColor: AppColors.darkBg,
       colorScheme: const ColorScheme.dark(
-        primary: AppColors.brandBright,
-        onPrimary: AppColors.white,
-        secondary: AppColors.mint,
-        onSecondary: AppColors.darkBg,
+        primary: AppColors.darkAccent,
+        onPrimary: AppColors.ink,
+        secondary: AppColors.brandBright,
+        onSecondary: AppColors.white,
         surface: AppColors.darkSurface,
         onSurface: AppColors.darkText,
-        error: AppColors.error,
-        onError: AppColors.white,
+        error: AppColors.darkError,
+        onError: AppColors.ink,
+        outline: AppColors.darkBorder,
       ),
       textTheme: _buildTextTheme(Brightness.dark, locale),
       appBarTheme: AppBarTheme(
@@ -197,6 +241,12 @@ abstract class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        systemOverlayStyle: const SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.light,
+          systemNavigationBarColor: AppColors.darkBg,
+          systemNavigationBarIconBrightness: Brightness.light,
+        ),
         titleTextStyle: AppTypography.sectionHeader.copyWith(
           color: AppColors.darkText,
           fontFamily: _font(locale),
@@ -205,14 +255,15 @@ abstract class AppTheme {
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.brandBright,
-          foregroundColor: AppColors.white,
+          backgroundColor: AppColors.darkAccent,
+          foregroundColor: AppColors.ink,
           elevation: 0,
           minimumSize: const Size(double.infinity, 50),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.md),
           ),
           textStyle: AppTypography.button.copyWith(
+            color: AppColors.ink,
             fontFamily: _font(locale),
             fontFamilyFallback: _fontFallbacks,
           ),
@@ -220,14 +271,14 @@ abstract class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.mint,
+          foregroundColor: AppColors.darkAccent,
           minimumSize: const Size(double.infinity, 50),
-          side: const BorderSide(color: AppColors.mint, width: 1.5),
+          side: const BorderSide(color: AppColors.darkAccent, width: 1.5),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AppRadii.md),
           ),
           textStyle: AppTypography.button.copyWith(
-            color: AppColors.mint,
+            color: AppColors.darkAccent,
             fontFamily: _font(locale),
             fontFamilyFallback: _fontFallbacks,
           ),
@@ -238,7 +289,7 @@ abstract class AppTheme {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.lg),
-          side: const BorderSide(color: AppColors.darkSurfaceHigh, width: 1),
+          side: const BorderSide(color: AppColors.darkBorder, width: 1),
         ),
         margin: EdgeInsets.zero,
       ),
@@ -261,30 +312,30 @@ abstract class AppTheme {
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.md),
-          borderSide: const BorderSide(color: AppColors.darkSurfaceHigh),
+          borderSide: const BorderSide(color: AppColors.darkBorder),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.md),
-          borderSide: const BorderSide(color: AppColors.darkSurfaceHigh),
+          borderSide: const BorderSide(color: AppColors.darkBorder),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.md),
-          borderSide: const BorderSide(color: AppColors.mint, width: 1.5),
+          borderSide: const BorderSide(color: AppColors.darkAccent, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(AppRadii.md),
-          borderSide: const BorderSide(color: AppColors.error),
+          borderSide: const BorderSide(color: AppColors.darkError),
         ),
       ),
       bottomNavigationBarTheme: const BottomNavigationBarThemeData(
         backgroundColor: AppColors.darkSurface,
-        selectedItemColor: AppColors.mint,
+        selectedItemColor: AppColors.darkAccent,
         unselectedItemColor: AppColors.darkMuted,
         elevation: 8,
         type: BottomNavigationBarType.fixed,
       ),
       dividerTheme: const DividerThemeData(
-        color: AppColors.darkSurfaceHigh,
+        color: AppColors.darkBorder,
         thickness: 1,
         space: 1,
       ),
@@ -294,6 +345,41 @@ abstract class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadii.lg),
         ),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.darkSurface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.darkSurfaceHigh,
+        contentTextStyle: AppTypography.bodyMedium.copyWith(
+          color: AppColors.darkText,
+          fontFamily: _font(locale),
+          fontFamilyFallback: _fontFallbacks,
+        ),
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadii.md),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.ink
+              : AppColors.darkMuted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? AppColors.darkAccent
+              : AppColors.darkBorder,
+        ),
+      ),
+      listTileTheme: const ListTileThemeData(
+        iconColor: AppColors.darkAccent,
+        textColor: AppColors.darkText,
       ),
       extensions: const <ThemeExtension<dynamic>>[SahyanThemeTokens.dark],
     );
@@ -367,9 +453,9 @@ class SahyanThemeTokens extends ThemeExtension<SahyanThemeTokens> {
     canvas: AppColors.darkBg,
     card: AppColors.darkSurface,
     muted: AppColors.darkMuted,
-    error: AppColors.error,
-    errorText: AppColors.error,
-    border: AppColors.darkSurfaceHigh,
+    error: AppColors.darkError,
+    errorText: AppColors.darkError,
+    border: AppColors.darkBorder,
     glassFill: AppColors.glassFillDark,
     glassBorder: AppColors.glassHighlightDark,
     surfaceHigh: AppColors.darkSurfaceHigh,

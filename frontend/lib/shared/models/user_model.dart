@@ -6,11 +6,17 @@ class UserPreferences extends Equatable {
   final bool notifications;
   final bool allowSmoking;
   final bool allowPets;
+  final bool rideAlerts;
+  final bool marketingEmails;
+  final bool locationSharing;
 
   const UserPreferences({
     this.notifications = true,
     this.allowSmoking = false,
     this.allowPets = false,
+    this.rideAlerts = true,
+    this.marketingEmails = false,
+    this.locationSharing = true,
   });
 
   factory UserPreferences.fromJson(Map<String, dynamic>? json) {
@@ -19,6 +25,9 @@ class UserPreferences extends Equatable {
       notifications: json['notifications'] ?? true,
       allowSmoking: json['allowSmoking'] ?? false,
       allowPets: json['allowPets'] ?? false,
+      rideAlerts: json['rideAlerts'] ?? true,
+      marketingEmails: json['marketingEmails'] ?? false,
+      locationSharing: json['locationSharing'] ?? true,
     );
   }
 
@@ -27,6 +36,9 @@ class UserPreferences extends Equatable {
       'notifications': notifications,
       'allowSmoking': allowSmoking,
       'allowPets': allowPets,
+      'rideAlerts': rideAlerts,
+      'marketingEmails': marketingEmails,
+      'locationSharing': locationSharing,
     };
   }
 
@@ -34,16 +46,22 @@ class UserPreferences extends Equatable {
     bool? notifications,
     bool? allowSmoking,
     bool? allowPets,
+    bool? rideAlerts,
+    bool? marketingEmails,
+    bool? locationSharing,
   }) {
     return UserPreferences(
       notifications: notifications ?? this.notifications,
       allowSmoking: allowSmoking ?? this.allowSmoking,
       allowPets: allowPets ?? this.allowPets,
+      rideAlerts: rideAlerts ?? this.rideAlerts,
+      marketingEmails: marketingEmails ?? this.marketingEmails,
+      locationSharing: locationSharing ?? this.locationSharing,
     );
   }
 
   @override
-  List<Object?> get props => [notifications, allowSmoking, allowPets];
+  List<Object?> get props => [notifications, allowSmoking, allowPets, rideAlerts, marketingEmails, locationSharing];
 }
 
 class EmergencyContact extends Equatable {
@@ -169,8 +187,8 @@ class UserModel extends Equatable {
             : UserVerificationStatus.pending,
       ),
       rating: json['rating'] is Map
-          ? ((json['rating']['average'] as num?)?.toDouble() ?? 4.9)
-          : ((json['rating'] as num?)?.toDouble() ?? 4.9),
+          ? ((json['rating']['average'] as num?)?.toDouble() ?? 0)
+          : ((json['rating'] as num?)?.toDouble() ?? 0),
       totalRides: json['rating'] is Map
           ? ((json['rating']['count'] as num?)?.toInt() ?? 0)
           : (json['totalRides'] ?? 0),

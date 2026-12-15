@@ -166,14 +166,10 @@ void main() {
         expect(originCtrl.text, 'Rajkot, Kalawad Road');
         expect(destCtrl.text, 'SG Highway, Ahmedabad');
 
-        // Tap popular corridor chip
-        final chipFinder = find.text('Bhuj → Ahmd');
-        expect(chipFinder, findsOneWidget);
-        await tester.tap(chipFinder);
-        await tester.pumpAndSettle();
+        // Search controls no longer imply fabricated default route inventory.
+        expect(find.text('Bhuj → Ahmd'), findsNothing);
+        expect(find.textContaining('₹150'), findsNothing);
 
-        expect(originCtrl.text, 'Bhuj');
-        expect(destCtrl.text, 'Ahmd');
       },
     );
 

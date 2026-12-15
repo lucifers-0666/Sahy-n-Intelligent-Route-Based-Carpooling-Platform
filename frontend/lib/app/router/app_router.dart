@@ -43,6 +43,7 @@ import 'package:sahyan/features/trip/presentation/screens/journey_completed_scre
 import 'package:sahyan/features/trip/presentation/screens/trip_safety_screen.dart';
 import 'package:sahyan/features/trip/presentation/screens/live_ride_tracking_screen.dart';
 import 'package:sahyan/features/settings/presentation/screens/settings_screen.dart';
+import 'package:sahyan/features/settings/presentation/screens/appearance_settings_screen.dart';
 import 'package:sahyan/features/profile/presentation/screens/saved_places_screen.dart';
 import 'package:sahyan/features/profile/presentation/screens/reviews_ratings_screen.dart';
 import 'package:sahyan/features/rides/presentation/screens/ride_history_screen.dart';
@@ -391,7 +392,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/trip-safety',
-      builder: (context, state) => const TripSafetyScreen(),
+      builder: (context, state) => TripSafetyScreen(booking: state.extra is BookingModel ? state.extra as BookingModel : null),
     ),
     GoRoute(
       path: '/live-tracking',
@@ -403,6 +404,10 @@ final appRouter = GoRouter(
     GoRoute(
       path: '/settings',
       builder: (context, state) => const SettingsScreen(),
+    ),
+    GoRoute(
+      path: '/settings/appearance',
+      builder: (context, state) => const AppearanceSettingsScreen(),
     ),
     GoRoute(
       path: '/saved-places',
@@ -485,7 +490,7 @@ final appRouter = GoRouter(
     ),
     GoRoute(
       path: '/safety-center',
-      builder: (context, state) => const SafetyCenterScreen(),
+      builder: (context, state) => SafetyCenterScreen(booking: state.extra is BookingModel ? state.extra as BookingModel : null, ride: state.extra is RideModel ? state.extra as RideModel : null),
     ),
     GoRoute(
       path: '/help-support',

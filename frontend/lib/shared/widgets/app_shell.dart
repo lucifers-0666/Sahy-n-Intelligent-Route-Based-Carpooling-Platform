@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../app/providers/user_mode_provider.dart';
-import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_theme.dart';
 import '../../core/widgets/sahyan_bottom_navigation.dart';
 import '../../features/auth/presentation/auth_provider.dart';
 import 'auth_gate_dialog.dart';
@@ -375,16 +375,21 @@ class AppShell extends ConsumerWidget {
     final isOfferRide = navigationShell.currentIndex == 2;
     final showBottomNav = !isKeyboardOpen && !isOfferRide;
 
+    final isDark = context.isDark;
+    final tokens = context.sahyanTokens;
+
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
-        systemNavigationBarColor: AppColors.warmBackground,
-        systemNavigationBarIconBrightness: Brightness.dark,
+      value: SystemUiOverlayStyle(
+        systemNavigationBarColor: tokens.canvas,
+        systemNavigationBarIconBrightness: isDark
+            ? Brightness.light
+            : Brightness.dark,
         systemNavigationBarDividerColor: Colors.transparent,
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
       ),
       child: Scaffold(
-        backgroundColor: AppColors.warmBackground,
+        backgroundColor: tokens.canvas,
         body: Column(
           children: [
             const SahyanOfflineBanner(isOffline: false),

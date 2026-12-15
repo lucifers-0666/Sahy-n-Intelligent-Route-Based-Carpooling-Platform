@@ -26,11 +26,11 @@ void main() {
     test('AppColors contains all Stitch/Figma organic palette tokens', () {
       expect(AppColors.brand, const Color(0xFF0B5D4B));
       expect(AppColors.brandBright, const Color(0xFF0F7A5F));
-      expect(AppColors.ink, const Color(0xFF0A1F1A));
-      expect(AppColors.mint, const Color(0xFF3DDC97));
+      expect(AppColors.ink, const Color(0xFF12352E));
+      expect(AppColors.mint, const Color(0xFFA7E8D2));
       expect(AppColors.marigold, const Color(0xFFF5A524));
-      expect(AppColors.canvasLight, const Color(0xFFF6F8F7));
-      expect(AppColors.mutedLight, const Color(0xFF5B6B66));
+      expect(AppColors.canvasLight, const Color(0xFFF2F7F4));
+      expect(AppColors.mutedLight, const Color(0xFF526960));
     });
 
     test('AppSpacing adheres to mathematical 4dp/8dp grid scale', () {

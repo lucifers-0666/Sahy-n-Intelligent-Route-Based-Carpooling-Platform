@@ -77,6 +77,21 @@ class NotificationsScreen extends ConsumerWidget {
       body: SafeArea(
         child: Column(
           children: [
+            if (notifState.isLoading) const LinearProgressIndicator(),
+            if (notifState.errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(notifState.errorMessage!)),
+                    TextButton(
+                      onPressed: notifier.fetchNotifications,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
+              ),
+
             // Filter categories
             Container(
               padding: const EdgeInsets.symmetric(
@@ -122,9 +137,9 @@ class NotificationsScreen extends ConsumerWidget {
               child: items.isEmpty
                   ? Center(
                       child: SahyanEmptyState(
-                        title: 'No notifications yet',
+                        title: notifState.errorMessage != null ? 'Notifications unavailable' : notifState.isLoading ? 'Loading notifications' : 'No notifications yet',
                         description:
-                            'You are completely up to date with your carpool activity.',
+                            notifState.errorMessage != null ? 'Use Retry to check for updates.' : notifState.isLoading ? 'Checking for updates…' : 'Updates from your carpool activity will appear here.',
                         icon: Icons.notifications_none_outlined,
                       ),
                     )

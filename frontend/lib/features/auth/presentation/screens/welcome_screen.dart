@@ -92,21 +92,23 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final mediaQuery = MediaQuery.of(context);
-    final screenHeight = mediaQuery.size.height;
     final screenWidth = mediaQuery.size.width;
     final bottomPadding = mediaQuery.padding.bottom;
     final l10n = context.l10n;
 
     // Responsive hero height (44-48% of screen)
-    final heroHeight = (screenHeight * 0.44).clamp(270.0, 380.0);
+    final heroHeight = (screenWidth * 768 / 1376 + mediaQuery.padding.top + 58)
+        .clamp(250.0, 390.0);
 
     final cardBg = isDark ? AppColors.darkSurface : Colors.white;
     final borderColor = isDark
         ? AppColors.darkSurfaceHigh
         : AppColors.border.withValues(alpha: 0.85);
     final textColor = isDark ? AppColors.darkText : AppColors.ink;
-    const mutedColor = Color(0xFF5B6B66);
-    final scriptScale = Localizations.localeOf(context).languageCode == 'en' ? 0.0 : 1.5;
+    final mutedColor = isDark ? AppColors.darkMuted : const Color(0xFF5B6B66);
+    final scriptScale = Localizations.localeOf(context).languageCode == 'en'
+        ? 0.0
+        : 1.5;
 
     final authState = ref.watch(authProvider);
     if (authState.isAuthenticated) {
@@ -165,20 +167,17 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                 borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(AppRadii.sheet),
                 ),
-                border: Border(
-                  top: BorderSide(color: borderColor, width: 1.0),
-                ),
+                border: Border(top: BorderSide(color: borderColor, width: 1.0)),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withValues(
-                      alpha: isDark ? 0.40 : 0.08,
-                    ),
+                    color: Colors.black.withValues(alpha: isDark ? 0.40 : 0.08),
                     blurRadius: 20,
                     offset: const Offset(0, -6),
                   ),
                 ],
               ),
-              child: Center(
+              child: Align(
+                alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 480),
                   child: SafeArea(
@@ -196,8 +195,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Small clearance so the overlapping route chip never touches the headline
-                          const SizedBox(height: 10),
+                          // Clearance so the overlapping route chip never touches the headline
+                          const SizedBox(height: 12),
 
                           // Headline
                           FadeTransition(
@@ -268,7 +267,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                                     ),
                                     const SizedBox(width: 8),
                                     _WelcomeTrustChip(
-                                      icon: Icons.account_balance_wallet_outlined,
+                                      icon:
+                                          Icons.account_balance_wallet_outlined,
                                       label: l10n.chipFairCost,
                                       isDark: isDark,
                                       fontSize: 12 + scriptScale,
@@ -390,7 +390,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
           // 4. Route Corridor Badge Overlapping the Lower Seam
           Positioned(
             left: 20,
-            top: heroHeight - 40,
+            top: heroHeight - 34,
             child: FadeTransition(
               opacity: _chipAnim,
               child: SlideTransition(
@@ -412,107 +412,33 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
 }
 
 /// Route Corridor Badge Overlapping the Hero Seam
-class _RouteCorridorBadge extends StatefulWidget {
+class _RouteCorridorBadge extends StatelessWidget {
   final String route;
   final bool isDark;
-
-  const _RouteCorridorBadge({
-    required this.route,
-    required this.isDark,
-  });
-
+  const _RouteCorridorBadge({required this.route, required this.isDark});
   @override
-  State<_RouteCorridorBadge> createState() => _RouteCorridorBadgeState();
-}
-
-class _RouteCorridorBadgeState extends State<_RouteCorridorBadge>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _pulseController;
-
-  @override
-  void initState() {
-    super.initState();
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1400),
-    );
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !(MediaQuery.maybeOf(context)?.disableAnimations ?? false)) {
-        _pulseController.repeat();
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _pulseController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0F3D32),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.22),
-          width: 1.0,
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+    decoration: BoxDecoration(
+      color: isDark ? AppColors.darkSurface : AppColors.canvasLight,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: AppColors.border),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          route,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 10,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedBuilder(
-            animation: _pulseController,
-            builder: (context, _) {
-              return Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    width: 7 + _pulseController.value * 8,
-                    height: 7 + _pulseController.value * 8,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.mint.withValues(
-                        alpha: (1.0 - _pulseController.value) * 0.55,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.mint,
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(width: 8),
-          Text(
-            widget.route,
-            style: GoogleFonts.plusJakartaSans(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-              letterSpacing: 0.1,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+        Text(
+          context.l10n.illustrativeRoute,
+          style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Pill Trust Chip inside the Welcome Sheet

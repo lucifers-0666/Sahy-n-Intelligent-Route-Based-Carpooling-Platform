@@ -65,6 +65,7 @@ class _EditVehicleScreenState extends ConsumerState<EditVehicleScreen> {
   }
 
   Future<void> _save() async {
+    if (_isSubmitting) return;
     if (!_formKey.currentState!.validate()) {
       return;
     }

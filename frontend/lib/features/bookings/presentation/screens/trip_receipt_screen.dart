@@ -18,22 +18,51 @@ class TripReceiptScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final String receiptId = booking?.id ?? ride?.id ?? 'RCP-${DateTime.now().millisecondsSinceEpoch}';
-    final String shortId = receiptId.length > 8 ? receiptId.substring(receiptId.length - 8).toUpperCase() : receiptId;
-    final DateTime tripDate = booking?.createdAt ?? ride?.dateTime ?? DateTime.now();
-    final String formattedDate = DateFormat('EEE, dd MMM yyyy, hh:mm a').format(tripDate);
+    if (booking == null && ride == null) {
+      return const Scaffold(
+        appBar: SahyanAppBar(title: 'Cost-sharing statement'),
+        body: Center(child: Text('Select a journey to view its statement.')),
+      );
+    }
+    final String receiptId =
+        booking?.id ??
+        ride?.id ??
+        'RCP-${DateTime.now().millisecondsSinceEpoch}';
+    final String shortId = receiptId.length > 8
+        ? receiptId.substring(receiptId.length - 8).toUpperCase()
+        : receiptId;
+    final DateTime tripDate =
+        booking?.ride?.dateTime ??
+        ride?.dateTime ??
+        booking?.createdAt ??
+        DateTime.now();
+    final String formattedDate = DateFormat(
+      'EEE, dd MMM yyyy, hh:mm a',
+    ).format(tripDate);
 
-    final String origin = booking?.pickup.name ?? ride?.origin.name ?? 'Ahmedabad';
-    final String destination = booking?.drop.name ?? ride?.destination.name ?? 'Vadodara';
-    final String driverName = booking?.ride?.driverName ?? ride?.driverName ?? 'Verified Driver';
-    final String vehicleInfo = booking?.ride?.vehicle.fullName ?? ride?.vehicle.fullName ?? 'Registered Vehicle';
-    final String regNumber = booking?.ride?.vehicle.registrationNumber ?? ride?.vehicle.registrationNumber ?? 'GJ-01-XX-0000';
-    final int seats = booking?.requestedSeats ?? 1;
-    final double perSeat = booking?.contributionPerSeat ?? ride?.contributionPerSeat ?? 250.0;
+    final String origin =
+        booking?.pickup.name ?? ride?.origin.name ?? 'Pickup unavailable';
+    final String destination =
+        booking?.drop.name ??
+        ride?.destination.name ??
+        'Destination unavailable';
+    final String driverName =
+        booking?.ride?.driverName ?? ride?.driverName ?? 'Driver unavailable';
+    final String vehicleInfo =
+        booking?.ride?.vehicle.fullName ??
+        ride?.vehicle.fullName ??
+        'Vehicle unavailable';
+    final String regNumber =
+        booking?.ride?.vehicle.registrationNumber ??
+        ride?.vehicle.registrationNumber ??
+        'Registration unavailable';
+    final int seats = booking?.requestedSeats ?? ride?.bookedSeats ?? 0;
+    final double perSeat =
+        booking?.contributionPerSeat ?? ride?.contributionPerSeat ?? 0.0;
     final double total = booking?.totalContribution ?? (seats * perSeat);
-    final double co2Saved = (seats * 3.2);
 
-    final receiptSummaryText = '''
+    final receiptSummaryText =
+        '''
 SAHYĀN PEER COST-SHARING STATEMENT
 Receipt ID: #$shortId
 Date: $formattedDate
@@ -43,10 +72,8 @@ Vehicle: $vehicleInfo ($regNumber)
 Seats Reserved: $seats
 Contribution per Seat: ₹${perSeat.toStringAsFixed(0)}
 Total Fuel Split: ₹${total.toStringAsFixed(0)}
-CO2 Emissions Prevented: ${co2Saved.toStringAsFixed(1)} kg
 
-Non-Commercial Peer Carpool Declaration:
-Operating under private vehicle fuel cost-sharing principles in compliance with private vehicle pooling guidelines.
+This statement records the trip contribution. Check booking payment status for payment or refund details.
 ''';
 
     return Scaffold(
@@ -64,7 +91,7 @@ Operating under private vehicle fuel cost-sharing principles in compliance with 
               // Main Receipt Card
               SahyanCard(
                 backgroundColor: Colors.white,
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -72,40 +99,46 @@ Operating under private vehicle fuel cost-sharing principles in compliance with 
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'SAHYĀN',
-                              style: AppTypography.headingSmall.copyWith(
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'SAHYĀN',
+                                style: AppTypography.headingSmall.copyWith(
+                                  color: AppColors.primaryForest,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.5,
+                                ),
+                              ),
+                              Text(
+                                'Peer Fuel Cost-Sharing Statement',
+                                style: AppTypography.caption.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.sm,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppColors.softForest,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              booking?.isPaid == true
+                                  ? 'Payment recorded'
+                                  : 'Check payment status',
+                              style: AppTypography.caption.copyWith(
                                 color: AppColors.primaryForest,
                                 fontWeight: FontWeight.w900,
-                                letterSpacing: 1.5,
+                                fontSize: 10,
                               ),
-                            ),
-                            Text(
-                              'Peer Fuel Cost-Sharing Statement',
-                              style: AppTypography.caption.copyWith(
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.softForest,
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            'PAID / SETTLED',
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.primaryForest,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 10,
                             ),
                           ),
                         ),
@@ -137,9 +170,20 @@ Operating under private vehicle fuel cost-sharing principles in compliance with 
                       ),
                     ),
                     const SizedBox(height: AppSpacing.xs),
-                    _buildRow('Reserved Capacity', '$seats Seat${seats > 1 ? 's' : ''}'),
-                    _buildRow('Fuel Share per Seat', '₹${perSeat.toStringAsFixed(0)}'),
-                    _buildRow('Platform Commission', '₹0 (Zero Markup)'),
+                    _buildRow(
+                      'Reserved Capacity',
+                      '$seats Seat${seats > 1 ? 's' : ''}',
+                    ),
+                    _buildRow(
+                      'Fuel Share per Seat',
+                      '₹${perSeat.toStringAsFixed(0)}',
+                    ),
+                    _buildRow(
+                      'Payment status',
+                      booking?.isPaid == true
+                          ? 'Payment recorded'
+                          : 'See booking details',
+                    ),
 
                     const SizedBox(height: AppSpacing.sm),
                     Container(
@@ -151,11 +195,13 @@ Operating under private vehicle fuel cost-sharing principles in compliance with 
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            'Total Fuel Cost Split',
-                            style: AppTypography.bodyMedium.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.primaryForest,
+                          Expanded(
+                            child: Text(
+                              'Booking contribution',
+                              style: AppTypography.bodyMedium.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: AppColors.primaryForest,
+                              ),
                             ),
                           ),
                           Text(
@@ -171,42 +217,9 @@ Operating under private vehicle fuel cost-sharing principles in compliance with 
 
                     const SizedBox(height: AppSpacing.md),
 
-                    // Eco Impact
-                    Container(
-                      padding: const EdgeInsets.all(AppSpacing.sm),
-                      decoration: BoxDecoration(
-                        color: AppColors.warmBackground,
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppColors.border),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.eco_rounded,
-                            color: AppColors.primaryForest,
-                            size: 20,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              'Prevented approx. ${co2Saved.toStringAsFixed(1)} kg of CO2 by sharing this ride.',
-                              style: AppTypography.caption.copyWith(
-                                color: AppColors.textPrimary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(height: AppSpacing.md),
-                    const Divider(color: AppColors.border),
-                    const SizedBox(height: AppSpacing.sm),
-
                     // Legal Non-Commercial Declaration
                     Text(
-                      'LEGAL & REGULATORY DECLARATION',
+                      'COST SHARING NOTE',
                       style: AppTypography.caption.copyWith(
                         color: AppColors.textSecondary,
                         fontWeight: FontWeight.bold,
@@ -216,7 +229,7 @@ Operating under private vehicle fuel cost-sharing principles in compliance with 
                     ),
                     const SizedBox(height: AppSpacing.xs),
                     Text(
-                      'Sahyān operates strictly under non-commercial peer-to-peer fuel cost compensation rules. Vehicle owners cannot earn a commercial profit; all payments represent shared fuel and vehicle operating costs permitted under private vehicle pooling guidelines.',
+                      'This statement records the trip contribution. Check your booking payment status for payment or refund details.',
                       style: AppTypography.caption.copyWith(
                         color: AppColors.textSecondary,
                         fontSize: 10,
@@ -238,7 +251,9 @@ Operating under private vehicle fuel cost-sharing principles in compliance with 
                   Clipboard.setData(ClipboardData(text: receiptSummaryText));
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
-                      content: Text('Cost-share statement copied to clipboard.'),
+                      content: Text(
+                        'Cost-share statement copied to clipboard.',
+                      ),
                     ),
                   );
                 },
@@ -260,27 +275,32 @@ Operating under private vehicle fuel cost-sharing principles in compliance with 
     );
   }
 
-  Widget _buildRow(String label, String value, {bool isMono = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Text(
-            label,
-            style: AppTypography.caption.copyWith(
-              color: AppColors.textSecondary,
+  Widget _buildRow(String label, String value, {bool isMono = false}) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: AppTypography.caption.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
             ),
-          ),
-          Text(
-            value,
-            style: AppTypography.bodySmall.copyWith(
-              fontWeight: FontWeight.bold,
-              fontFamily: isMono ? 'monospace' : null,
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: AppTypography.bodySmall.copyWith(
+                  fontWeight: FontWeight.bold,
+                  fontFamily: isMono ? 'monospace' : null,
+                ),
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
+          ],
+        ),
+      );
 }

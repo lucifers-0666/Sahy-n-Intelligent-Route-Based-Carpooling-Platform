@@ -1,6 +1,4 @@
-import 'dart:io';
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart' as fmap;
 import 'package:latlong2/latlong.dart' as ll;
@@ -8,7 +6,7 @@ import 'package:sahyan/app/theme/app_colors.dart';
 import 'package:sahyan/app/theme/app_theme.dart';
 import 'package:sahyan/core/services/map_provider_config.dart';
 import 'package:sahyan/core/services/route_service.dart';
-import 'package:sahyan/core/services/sahyan_tile_provider.dart';
+import 'sahyan_map_tiles.dart';
 import 'package:sahyan/shared/models/location_model.dart';
 import 'package:sahyan/shared/widgets/sahyan_3d_vehicle_marker.dart';
 
@@ -105,15 +103,15 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
   double _displayHeading = 0.0;
 
   List<ll.LatLng> _fetchedPolylinePoints = [];
-  bool _isFetchingRealRoute = false;
+  String _roadRouteKey = '';
   double _tiltDegrees = 0.0;
 
   List<ll.LatLng> get _effectivePolylinePoints {
-    if (_fetchedPolylinePoints.isNotEmpty) {
-      return _fetchedPolylinePoints;
-    }
     if (widget.polylinePoints.length >= 50) {
       return widget.polylinePoints.map(toLatLong).toList();
+    }
+    if (_fetchedPolylinePoints.isNotEmpty) {
+      return _fetchedPolylinePoints;
     }
     if (widget.polylinePoints.isNotEmpty) {
       return widget.polylinePoints.map(toLatLong).toList();
@@ -121,15 +119,12 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
     return const [];
   }
 
-  /// Determine if running in a web or headless widget test environment
-  bool get _isTestingEnvironment {
-    if (kIsWeb) return true;
-    try {
-      return Platform.environment.containsKey('FLUTTER_TEST');
-    } catch (_) {
-      return false;
-    }
-  }
+  /// Keep deterministic map previews limited to widget tests.
+  bool get _isTestingEnvironment => WidgetsBinding.instance.runtimeType
+      .toString()
+      .contains('TestWidgetsFlutterBinding');
+
+  int _routeRequest = 0;
 
   @override
   void initState() {
@@ -189,9 +184,7 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
           _fitBounds();
         }
       });
-    } else if (originChanged ||
-        destChanged ||
-        (widget.polylinePoints.length < 50 && _fetchedPolylinePoints.isEmpty)) {
+    } else if (originChanged || destChanged) {
       _fetchRoadRouteIfNeeded();
     }
 
@@ -212,21 +205,26 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
   }
 
   Future<void> _fetchRoadRouteIfNeeded() async {
-    if (_isFetchingRealRoute) return;
     if (widget.origin.latitude == 0.0 && widget.origin.longitude == 0.0) return;
     if (widget.destination.latitude == 0.0 &&
         widget.destination.longitude == 0.0) {
       return;
     }
 
-    _isFetchingRealRoute = true;
+    final routeKey =
+        '${widget.origin.latitude},${widget.origin.longitude}:${widget.destination.latitude},${widget.destination.longitude}:${widget.stopovers}';
+    if (_roadRouteKey == routeKey) return;
+    _roadRouteKey = routeKey;
+    final request = ++_routeRequest;
+    _fetchedPolylinePoints = [];
+
     try {
       final res = await RouteService.fetchRealRoadPolyline(
         origin: widget.origin,
         destination: widget.destination,
         stopovers: widget.stopovers,
       );
-      if (mounted && res.points.isNotEmpty) {
+      if (mounted && request == _routeRequest && res.points.isNotEmpty) {
         setState(() {
           _fetchedPolylinePoints = res.points;
         });
@@ -236,10 +234,7 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
           }
         });
       }
-    } catch (_) {
-    } finally {
-      _isFetchingRealRoute = false;
-    }
+    } catch (_) {}
   }
 
   @override
@@ -270,10 +265,7 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
     // Camera follow
     if (widget.followVehicle && _isMapReady && _mapController != null) {
       try {
-        _mapController!.move(
-          ll.LatLng(lat, lng),
-          _mapController!.camera.zoom,
-        );
+        _mapController!.move(ll.LatLng(lat, lng), _mapController!.camera.zoom);
       } catch (_) {}
     }
   }
@@ -322,8 +314,9 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
           boundsToFit = fmap.LatLngBounds(sw, ne);
         }
       } else if (_effectivePolylinePoints.isNotEmpty) {
-        final validPoints =
-            _effectivePolylinePoints.where(_isValidCoord).toList();
+        final validPoints = _effectivePolylinePoints
+            .where(_isValidCoord)
+            .toList();
         if (validPoints.length >= 2) {
           double minLat = validPoints.first.latitude;
           double maxLat = validPoints.first.latitude;
@@ -582,8 +575,10 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
 
   ll.LatLng _getInitialCenter() {
     final o = ll.LatLng(widget.origin.latitude, widget.origin.longitude);
-    final d =
-        ll.LatLng(widget.destination.latitude, widget.destination.longitude);
+    final d = ll.LatLng(
+      widget.destination.latitude,
+      widget.destination.longitude,
+    );
     final hasO = _isValidCoord(o);
     final hasD = _isValidCoord(d);
 
@@ -672,20 +667,7 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
         },
       ),
       children: [
-        fmap.TileLayer(
-          key: ValueKey(
-            '${tileConfig.type.name}_${tileConfig.urlTemplate}',
-          ),
-          urlTemplate: tileConfig.urlTemplate,
-          fallbackUrl: tileConfig.fallbackUrl,
-          subdomains: tileConfig.subdomains,
-          userAgentPackageName: tileConfig.userAgentPackageName,
-          maxZoom: tileConfig.maxZoom.toDouble(),
-          tileProvider: SahyanTileProvider.create(),
-          errorTileCallback: (tile, error, stackTrace) {
-            debugPrint('TILE LOAD ERROR in sahyan_route_map: $error');
-          },
-        ),
+        SahyanMapTiles(config: tileConfig),
         fmap.PolylineLayer(polylines: _buildPolylines()),
         fmap.MarkerLayer(markers: _buildMarkers()),
       ],
@@ -763,10 +745,7 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.95),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: AppColors.border,
-                width: 0.8,
-              ),
+              border: Border.all(color: AppColors.border, width: 0.8),
               boxShadow: [
                 BoxShadow(
                   color: Colors.black.withValues(alpha: 0.08),
@@ -827,9 +806,7 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
             style: TextStyle(
               fontSize: 13,
               fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-              color: isSelected
-                  ? AppColors.deepEmerald
-                  : AppColors.primaryText,
+              color: isSelected ? AppColors.deepEmerald : AppColors.primaryText,
             ),
           ),
           if (isSelected) ...[
@@ -853,8 +830,12 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
         mainAxisSize: MainAxisSize.min,
         children: [
           _buildControlButton(
-            icon: _tiltDegrees > 0 ? Icons.view_in_ar_rounded : Icons.threed_rotation_rounded,
-            tooltip: _tiltDegrees > 0 ? 'Reset 2D View' : '3D Perspective Tilt (45°)',
+            icon: _tiltDegrees > 0
+                ? Icons.view_in_ar_rounded
+                : Icons.threed_rotation_rounded,
+            tooltip: _tiltDegrees > 0
+                ? 'Reset 2D View'
+                : '3D Perspective Tilt (45°)',
             onTap: () {
               setState(() {
                 _tiltDegrees = _tiltDegrees > 0 ? 0.0 : 42.0;
@@ -952,14 +933,9 @@ class _SahyanRouteMapState extends State<SahyanRouteMap>
       child: GestureDetector(
         onTap: () => widget.onFollowToggle!(!widget.followVehicle),
         child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 8,
-          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: widget.followVehicle
-                ? AppColors.deepEmerald
-                : Colors.white,
+            color: widget.followVehicle ? AppColors.deepEmerald : Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
               color: widget.followVehicle
@@ -1211,41 +1187,20 @@ class _SayanVectorRoutePainter extends CustomPainter {
 
     // Markers
     final originPt = toScreen(origin.latitude, origin.longitude);
-    canvas.drawCircle(
-      originPt,
-      7,
-      Paint()..color = AppColors.deepEmerald,
-    );
-    canvas.drawCircle(
-      originPt,
-      4,
-      Paint()..color = Colors.white,
-    );
+    canvas.drawCircle(originPt, 7, Paint()..color = AppColors.deepEmerald);
+    canvas.drawCircle(originPt, 4, Paint()..color = Colors.white);
 
     final destPt = toScreen(destination.latitude, destination.longitude);
-    canvas.drawCircle(
-      destPt,
-      7,
-      Paint()..color = const Color(0xFFE11D48),
-    );
-    canvas.drawCircle(
-      destPt,
-      4,
-      Paint()..color = Colors.white,
-    );
+    canvas.drawCircle(destPt, 7, Paint()..color = const Color(0xFFE11D48));
+    canvas.drawCircle(destPt, 4, Paint()..color = Colors.white);
 
     if (driverPosition != null) {
-      final drvPt = toScreen(driverPosition!.latitude, driverPosition!.longitude);
-      canvas.drawCircle(
-        drvPt,
-        9,
-        Paint()..color = AppColors.primaryMint,
+      final drvPt = toScreen(
+        driverPosition!.latitude,
+        driverPosition!.longitude,
       );
-      canvas.drawCircle(
-        drvPt,
-        5,
-        Paint()..color = Colors.white,
-      );
+      canvas.drawCircle(drvPt, 9, Paint()..color = AppColors.primaryMint);
+      canvas.drawCircle(drvPt, 5, Paint()..color = Colors.white);
     }
   }
 

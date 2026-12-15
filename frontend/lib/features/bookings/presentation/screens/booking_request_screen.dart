@@ -13,7 +13,6 @@ import '../../../../core/widgets/sahyan_button.dart';
 import '../../../../core/widgets/sahyan_card.dart';
 import '../../../../core/widgets/sahyan_status_badge.dart';
 import '../../../../core/widgets/vehicles/vehicle_icon.dart';
-import '../../../../shared/models/location_model.dart';
 import '../../domain/booking_model.dart';
 import '../bookings_provider.dart';
 
@@ -29,33 +28,14 @@ class BookingRequestScreen extends ConsumerStatefulWidget {
 
 class _BookingRequestScreenState extends ConsumerState<BookingRequestScreen> {
   late BookingModel _booking;
+  bool _hasBooking = false;
 
   @override
   void initState() {
     super.initState();
-    _booking =
-        widget.initialBooking ??
-        ref.read(selectedBookingProvider) ??
-        BookingModel(
-          id: 'REQ-DEMO-01',
-          rideId: 'RIDE-DEMO',
-          passengerId: 'USER-01',
-          requestedSeats: 1,
-          contributionPerSeat: 350,
-          totalContribution: 350,
-          status: BookingStatus.pending,
-          pickup: LocationModel.fromCoordinates(
-            name: 'Ahmedabad Highway Junction',
-            latitude: 23.0225,
-            longitude: 72.5714,
-          ),
-          drop: LocationModel.fromCoordinates(
-            name: 'Rajkot Central Toll',
-            latitude: 22.3039,
-            longitude: 70.8022,
-          ),
-          createdAt: DateTime.now(),
-        );
+    final selected = widget.initialBooking ?? ref.read(selectedBookingProvider);
+    _hasBooking = selected != null && selected.id.isNotEmpty;
+    if (selected != null) _booking = selected;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshStatus();
@@ -63,7 +43,7 @@ class _BookingRequestScreenState extends ConsumerState<BookingRequestScreen> {
   }
 
   Future<void> _refreshStatus() async {
-    if (_booking.id.isEmpty) return;
+    if (!_hasBooking || _booking.id.isEmpty) return;
     try {
       final fresh = await ref
           .read(bookingsNotifierProvider.notifier)
@@ -77,6 +57,8 @@ class _BookingRequestScreenState extends ConsumerState<BookingRequestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_hasBooking) { return const Scaffold(appBar: SahyanAppBar(title: 'Booking'),
+      body: Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Open an existing booking to continue.')))); }
     final ride = _booking.ride;
     final driverName = ride?.driverName ?? 'Driver Host';
     final vehicle = ride?.vehicle;

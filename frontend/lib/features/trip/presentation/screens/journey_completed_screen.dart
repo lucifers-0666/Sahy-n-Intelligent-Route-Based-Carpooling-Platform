@@ -20,6 +20,15 @@ class JourneyCompletedScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (booking == null && ride == null) {
+      return const Scaffold(
+        appBar: SahyanAppBar(title: 'Journey summary'),
+        body: Center(
+          child: Text('Select a completed journey to view its summary.'),
+        ),
+      );
+    }
+    final completed = booking?.isCompleted == true || ride?.isCompleted == true;
     final String origin;
     final String destination;
     final String personOrVehicleLabel;
@@ -28,7 +37,6 @@ class JourneyCompletedScreen extends StatelessWidget {
     final String seatsValue;
     final String contributionLabel;
     final double amount;
-    final double co2SavedKg;
 
     if (ride != null) {
       origin = ride!.origin.name.isNotEmpty
@@ -42,35 +50,34 @@ class JourneyCompletedScreen extends StatelessWidget {
           ? '${ride!.vehicle.fullName} (${ride!.vehicle.registrationNumber})'
           : ride!.vehicle.registrationNumber;
       final filledSeats = (ride!.totalSeats - ride!.availableSeats).clamp(
-        1,
+        0,
         ride!.totalSeats,
       );
       seatsLabel = 'Seats Shared';
       seatsValue = '$filledSeats of ${ride!.totalSeats} Seats';
-      contributionLabel = 'Escrow Earnings';
-      amount = filledSeats * ride!.contributionPerSeat;
-      co2SavedKg = filledSeats * 3.2;
+      contributionLabel = 'Contribution per seat';
+      amount = ride!.contributionPerSeat;
     } else {
       origin = booking?.pickup.name.isNotEmpty == true
           ? booking!.pickup.name
-          : (booking?.ride?.origin.name ?? 'Ahmedabad');
+          : (booking?.ride?.origin.name ?? 'Pickup unavailable');
       destination = booking?.drop.name.isNotEmpty == true
           ? booking!.drop.name
-          : (booking?.ride?.destination.name ?? 'Vadodara');
+          : (booking?.ride?.destination.name ?? 'Destination unavailable');
       personOrVehicleLabel = 'Driver';
-      personOrVehicleValue = booking?.ride?.driverName ?? 'Karan Patel';
+      personOrVehicleValue =
+          booking?.ride?.driverName ?? 'Driver details unavailable';
       final seats = booking?.requestedSeats ?? 1;
       seatsLabel = 'Seats Reserved';
       seatsValue = '$seats Seat${seats > 1 ? 's' : ''}';
       contributionLabel = 'Shared Contribution';
-      amount = booking?.totalContribution ?? 250.0;
-      co2SavedKg = seats * 3.2;
+      amount = booking?.totalContribution ?? 0.0;
     }
 
     return Scaffold(
       backgroundColor: AppColors.warmBackground,
-      appBar: const SahyanAppBar(
-        title: 'Journey Completed',
+      appBar: SahyanAppBar(
+        title: completed ? 'Journey Completed' : 'Journey summary',
         showBackButton: false,
       ),
       body: SafeArea(
@@ -93,8 +100,10 @@ class JourneyCompletedScreen extends StatelessWidget {
                     width: 2,
                   ),
                 ),
-                child: const Icon(
-                  Icons.check_circle_outline_rounded,
+                child: Icon(
+                  completed
+                      ? Icons.check_circle_outline_rounded
+                      : Icons.route_rounded,
                   color: AppColors.primaryForest,
                   size: 40,
                 ),
@@ -102,7 +111,7 @@ class JourneyCompletedScreen extends StatelessWidget {
 
               const SizedBox(height: AppSpacing.md),
               Text(
-                'Arrived Safely',
+                completed ? 'Journey complete' : 'Journey summary',
                 style: AppTypography.screenTitle.copyWith(
                   color: AppColors.deepForest,
                   fontSize: 24,
@@ -110,9 +119,9 @@ class JourneyCompletedScreen extends StatelessWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                isDriver
-                    ? 'All passengers have safely completed their journey.'
-                    : 'Thank you for traveling responsibly with Sahyān.',
+                completed
+                    ? 'Thank you for sharing the journey with Sahyān.'
+                    : 'This journey has not been marked complete.',
                 style: AppTypography.bodySmall.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -123,7 +132,7 @@ class JourneyCompletedScreen extends StatelessWidget {
 
               // Summary Card
               SahyanCard(
-                padding: const EdgeInsets.all(AppSpacing.lg),
+                padding: const EdgeInsets.all(AppSpacing.md),
                 child: Column(
                   children: [
                     Row(
@@ -216,11 +225,13 @@ class JourneyCompletedScreen extends StatelessWidget {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          contributionLabel,
-                          style: AppTypography.caption.copyWith(
-                            color: AppColors.textSecondary,
-                            fontWeight: FontWeight.w600,
+                        Flexible(
+                          child: Text(
+                            contributionLabel,
+                            style: AppTypography.caption.copyWith(
+                              color: AppColors.textSecondary,
+                              fontWeight: FontWeight.w600,
+                            ),
                           ),
                         ),
                         const SizedBox(width: AppSpacing.sm),
@@ -239,53 +250,6 @@ class JourneyCompletedScreen extends StatelessWidget {
               ),
 
               const SizedBox(height: AppSpacing.md),
-
-              // Green Impact Badge
-              SahyanCard(
-                backgroundColor: AppColors.softForest.withValues(alpha: 0.6),
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.eco_outlined,
-                        color: AppColors.primaryForest,
-                        size: 20,
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Eco Impact',
-                            style: AppTypography.caption.copyWith(
-                              color: AppColors.primaryForest,
-                              fontWeight: FontWeight.w700,
-                              fontSize: 11,
-                            ),
-                          ),
-                          Text(
-                            'Saved ~${co2SavedKg.toStringAsFixed(1)} kg CO2 emissions by carpooling.',
-                            style: AppTypography.bodySmall.copyWith(
-                              color: AppColors.deepForest,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: AppSpacing.xl),
 
               // Navigation Actions
               if (isDriver) ...[

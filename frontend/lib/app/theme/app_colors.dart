@@ -9,18 +9,22 @@ abstract class AppColors {
   static const Color darkEmerald = Color(0xFF084C3A);
   static const Color softMint = Color(0xFFA7E8D2); // Soft Mint (#A7E8D2)
   static const Color lightSurface = Color(0xFFF2F7F4); // Light Surface (#F2F7F4)
+  static const Color lightElevated = Color(0xFFE1F0E8); // Light Elevated (#E1F0E8)
   static const Color primaryText = Color(0xFF12352E); // Primary Text (#12352E)
-  static const Color mutedText = Color(0xFF6B7F78); // Muted Text (#6B7F78)
+  static const Color mutedText = Color(0xFF526960); // Secondary Text (#526960)
   static const Color champagneGold = Color(0xFFC9A96E); // Champagne Gold (#C9A96E)
   static const Color brandBright = Color(
     0xFF0F7A5F,
   ); // Links, active states, success (#0F7A5F)
   static const Color ink = Color(
-    0xFF0A1F1A,
-  ); // Primary text, dark surfaces (#0A1F1A)
+    0xFF12352E,
+  ); // Primary text (#12352E)
   static const Color mint = Color(
+    0xFFA7E8D2,
+  ); // Soft mint accent (#A7E8D2)
+  static const Color mintVibrant = Color(
     0xFF3DDC97,
-  ); // Accent on dark surfaces, match ring, glows (#3DDC97)
+  ); // Vibrant mint for match ring / telemetry (#3DDC97)
   static const Color marigold = Color(
     0xFFF5A524,
   ); // Price badge, highlight fills with ink text (#F5A524)
@@ -28,11 +32,11 @@ abstract class AppColors {
     0xFFB45309,
   ); // Amber text on white surfaces (#B45309)
   static const Color canvasLight = Color(
-    0xFFF6F8F7,
-  ); // Page background (#F6F8F7)
+    0xFFF2F7F4,
+  ); // Page background (#F2F7F4)
   static const Color heroSky = Color(0xFFB7DFE0);
   static const Color cardLight = Color(0xFFFFFFFF); // Card surfaces (#FFFFFF)
-  static const Color mutedLight = Color(0xFF5B6B66); // Secondary text (#5B6B66)
+  static const Color mutedLight = Color(0xFF526960); // Secondary text (#526960)
   static const Color error = Color(
     0xFFD9483B,
   ); // Error fills and icons (#D9483B)
@@ -43,22 +47,28 @@ abstract class AppColors {
   static const Color warning = marigoldText;
 
   // ── Master Brief 2026 Approved Tokens (Dark) ───────────────────────────
-  static const Color darkBg = Color(0xFF0A1F1A); // Dark background (#0A1F1A)
+  static const Color darkBg = Color(0xFF101C18); // Dark background (#101C18)
   static const Color darkSurface = Color(
-    0xFF12302A,
-  ); // Dark card/surface (#12302A)
+    0xFF192A23,
+  ); // Dark card/surface (#192A23)
   static const Color darkSurfaceHigh = Color(
-    0xFF1A3D36,
-  ); // Dark elevated surface (#1A3D36)
+    0xFF243D32,
+  ); // Dark elevated surface (#243D32)
+  static const Color darkBorder = Color(
+    0xFF344B40,
+  ); // Dark border (#344B40)
   static const Color darkText = Color(
-    0xFFF2F7F5,
-  ); // Primary text in dark mode (#F2F7F5)
+    0xFFEDF5F0,
+  ); // Primary text in dark mode (#EDF5F0)
   static const Color darkMuted = Color(
-    0xFF9DB3AB,
-  ); // Secondary text in dark mode (#9DB3AB)
+    0xFFB2C7BC,
+  ); // Secondary text in dark mode (#B2C7BC)
   static const Color darkAccent = Color(
-    0xFF3DDC97,
-  ); // Mint accent in dark mode (#3DDC97)
+    0xFFA7E8D2,
+  ); // Primary action / mint accent in dark mode (#A7E8D2)
+  static const Color darkError = Color(
+    0xFFF28B82,
+  ); // High-contrast error text/icon on dark surfaces
   static const Color darkMarigold = Color(0xFFF5A524);
 
   // ── Glassmorphism & Gradient Tokens ─────────────────────────────────────
@@ -92,9 +102,9 @@ abstract class AppColors {
   static const Color surface = cardLight;
   static const Color cardBackground = cardLight;
   static const Color white = Color(0xFFFFFFFF);
-  static const Color border = Color(0xFFE2E8E4);
-  static const Color borderLight = Color(0xFFE2E8E4);
-  static const Color chipBackground = Color(0xFFEEF2EF);
+  static const Color border = Color(0xFFD5E1DA);
+  static const Color borderLight = Color(0xFFD5E1DA);
+  static const Color chipBackground = Color(0xFFE1F0E8);
 
   static const Color surfaceContainerLow = Color(0xFFF0F4F1);
   static const Color surfaceContainer = Color(0xFFE9EFEA);

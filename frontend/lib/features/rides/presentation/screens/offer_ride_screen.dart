@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:sahyan/app/theme/app_theme.dart';
 import 'package:sahyan/features/auth/presentation/auth_provider.dart';
 import 'package:sahyan/features/rides/presentation/rides_provider.dart';
 import 'package:sahyan/features/rides/presentation/widgets/location_search_bottom_sheet.dart';
@@ -57,7 +58,9 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
 
   void _selectHubAsOrigin(Map<String, dynamic> hub) {
     _originController.text = hub['name'] as String;
-    ref.read(offerRideProvider.notifier).setOrigin(
+    ref
+        .read(offerRideProvider.notifier)
+        .setOrigin(
           LocationModel.fromCoordinates(
             name: hub['name'] as String,
             latitude: (hub['lat'] as num).toDouble(),
@@ -68,7 +71,9 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
 
   void _selectHubAsDestination(Map<String, dynamic> hub) {
     _destinationController.text = hub['name'] as String;
-    ref.read(offerRideProvider.notifier).setDestination(
+    ref
+        .read(offerRideProvider.notifier)
+        .setDestination(
           LocationModel.fromCoordinates(
             name: hub['name'] as String,
             latitude: (hub['lat'] as num).toDouble(),
@@ -210,6 +215,7 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
   @override
   Widget build(BuildContext context) {
     final draft = ref.watch(offerRideProvider);
+    final tokens = context.sahyanTokens;
 
     return PopScope(
       canPop: _currentStep == 0,
@@ -229,23 +235,23 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: const Color(0xFFF6F8F6),
+        backgroundColor: tokens.canvas,
         appBar: AppBar(
           title: Text(
             context.l10n.offerRide,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w700,
-              color: Color(0xFF14241C),
+              color: tokens.ink,
             ),
           ),
-          backgroundColor: Colors.white,
+          backgroundColor: tokens.card,
           elevation: 0,
           centerTitle: false,
           leading: IconButton(
-            icon: const Icon(
+            icon: Icon(
               Icons.arrow_back_ios_new_rounded,
-              color: Color(0xFF14241C),
+              color: tokens.ink,
               size: 20,
             ),
             tooltip: context.l10n.back,
@@ -330,8 +336,10 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
                         ? OfferRideStep1(
                             originController: _originController,
                             destinationController: _destinationController,
-                            onSelectOrigin: () => _openLocationSearch(isOrigin: true),
-                            onSelectDestination: () => _openLocationSearch(isOrigin: false),
+                            onSelectOrigin: () =>
+                                _openLocationSearch(isOrigin: true),
+                            onSelectDestination: () =>
+                                _openLocationSearch(isOrigin: false),
                             onAddStopover: _addStopoverLocation,
                             onSelectCorridor: (originHub, destHub) {
                               _selectHubAsOrigin(originHub);
@@ -339,14 +347,12 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
                             },
                           )
                         : _currentStep == 1
-                            ? OfferRideStep2(
-                                contributionController: _contributionController,
-                                onPickDate: _pickDepartureDate,
-                                onPickTime: _pickDepartureTime,
-                              )
-                            : OfferRideStep3(
-                                notesController: _notesController,
-                              ),
+                        ? OfferRideStep2(
+                            contributionController: _contributionController,
+                            onPickDate: _pickDepartureDate,
+                            onPickTime: _pickDepartureTime,
+                          )
+                        : OfferRideStep3(notesController: _notesController),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -498,10 +504,7 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
               ClipRRect(
                 borderRadius: BorderRadius.circular(4),
                 child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(
-                    begin: 0.0,
-                    end: (_currentStep + 1) / 3,
-                  ),
+                  tween: Tween<double>(begin: 0.0, end: (_currentStep + 1) / 3),
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeOutCubic,
                   builder: (context, value, _) {
@@ -534,8 +537,8 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
                             color: isCurrent
                                 ? const Color(0xFF1B4D3E)
                                 : (isCompleted
-                                    ? const Color(0xFF2EC486)
-                                    : const Color(0xFFE2E8E4)),
+                                      ? const Color(0xFF2EC486)
+                                      : const Color(0xFFE2E8E4)),
                           ),
                         ),
                         const SizedBox(width: 5),
@@ -546,7 +549,9 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontSize: 11,
-                              fontWeight: isCurrent ? FontWeight.w700 : FontWeight.w500,
+                              fontWeight: isCurrent
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
                               color: isCurrent
                                   ? const Color(0xFF14241C)
                                   : const Color(0xFF5C6E64),
@@ -566,6 +571,9 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
   }
 
   Widget _buildNavigationButtons(OfferRideState draft) {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final primaryAccent = isDark ? tokens.mint : tokens.brand;
     return Row(
       children: [
         if (_currentStep > 0) ...[
@@ -578,16 +586,16 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  side: const BorderSide(color: Color(0xFFE2E8E4), width: 1.0),
-                  backgroundColor: Colors.white,
+                  side: BorderSide(color: tokens.border, width: 1.0),
+                  backgroundColor: tokens.card,
                 ),
                 onPressed: () => setState(() => _currentStep--),
                 child: Text(
                   context.l10n.back,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF14241C),
+                    color: tokens.ink,
                   ),
                 ),
               ),
@@ -601,7 +609,8 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
             height: 54,
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1B4D3E),
+                backgroundColor: primaryAccent,
+                foregroundColor: isDark ? AppColors.ink : AppColors.white,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
@@ -637,7 +646,8 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
                             );
                             return;
                           }
-                          if (draft.origin == null || _originController.text.trim().isEmpty) {
+                          if (draft.origin == null ||
+                              _originController.text.trim().isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(
@@ -647,7 +657,8 @@ class _OfferRideScreenState extends ConsumerState<OfferRideScreen> {
                             );
                             return;
                           }
-                          if (draft.destination == null || _destinationController.text.trim().isEmpty) {
+                          if (draft.destination == null ||
+                              _destinationController.text.trim().isEmpty) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               const SnackBar(
                                 content: Text(

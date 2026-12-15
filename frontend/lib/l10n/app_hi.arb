@@ -35,13 +35,12 @@
   "roleDriver": "चालक",
   "roleBoth": "दोनों",
   "driverVerificationNote": "नोट: राइड पेश करने से पहले ड्राइविंग लाइसेंस और वाहन सत्यापन आवश्यक होगा.",
-  "emailWhyWeAsk": "हम क्यों पूछते हैं: मासिक यात्रा विवरण और रसीदों के लिए.",
-  "passwordWhyWeAsk": "हम क्यों पूछते हैं: अन्य डिवाइस पर SMS की प्रतीक्षा किए बिना साइन इन करने के लिए.",
+  "emailWhyWeAsk": "अकाउंट और यात्रा के अपडेट के लिए।",
+  "passwordWhyWeAsk": "किसी भी डिवाइस पर पासवर्ड से साइन इन करें।",
   "logoutPromptTitle": "सहयान से लॉग आउट करें?",
   "logoutPromptMessage": "इस डिवाइस पर फिर से साइन इन करने के लिए आपको अपना फ़ोन नंबर सत्यापित करना होगा.",
   "keepLoggedIn": "लॉग इन रहें",
   "logOutAction": "लॉग आउट",
-
   "settingsTitle": "सेटिंग्स",
   "accountSectionHeader": "खाता",
   "carpoolMember": "कारपूल सदस्य",
@@ -86,7 +85,6 @@
   "systemStatesSubtitle": "ऑफ़लाइन मोड, रिफ़ंड और परीक्षण",
   "signOut": "साइन आउट",
   "deleteAccountDpdp": "खाता हटाएं और व्यक्तिगत डेटा मिटाएं (DPDP अधिनियम)",
-
   "takeRide": "राइड लें",
   "offerRide": "राइड ऑफ़र करें",
   "whereHeading": "आपको कहाँ जाना है?",
@@ -104,7 +102,6 @@
   "destinationLabel": "गंतव्य",
   "pickupHint": "शहर, क्षेत्र या स्थान खोजें",
   "destinationHint": "आप कहाँ जाना चाहते हैं?",
-
   "myJourneys": "मेरी यात्राएं",
   "tabActive": "सक्रिय",
   "tabPending": "लंबित",
@@ -130,13 +127,11 @@
   "cancelRequestConfirmMessage": "क्या आप वास्तव में यह बुकिंग अनुरोध रद्द करना चाहते हैं? ड्राइवर को सूचित किया जाएगा.",
   "keep": "रखें",
   "bookingRequestCancelled": "बुकिंग अनुरोध रद्द किया गया",
-
   "navHome": "होम",
   "navRides": "राइड्स",
   "navOfferRide": "राइड ऑफ़र करें",
   "navBookings": "बुकिंग",
   "navProfile": "प्रोफ़ाइल",
-
   "offerRideStep1Title": "रूट विवरण",
   "offerRideStep2Title": "समय और मूल्य",
   "offerRideStep3Title": "वाहन और प्राथमिकताएं",
@@ -147,7 +142,6 @@
   "addStopover": "स्टॉप जोड़ें",
   "departureTime": "रवानगी का समय",
   "selectVehicle": "वाहन चुनें",
-
   "rideDetailsTitle": "राइड का विवरण",
   "rideOverview": "राइड का विवरण",
   "driver": "ड्राइवर",
@@ -160,7 +154,6 @@
   "retry": "पुनः प्रयास करें",
   "itinerary": "यात्रा कार्यक्रम",
   "coTravelers": "सह-यात्री",
-
   "continueButton": "आगे बढ़ें",
   "cancel": "रद्द करें",
   "save": "सहेजें",
@@ -171,7 +164,6 @@
   "delete": "हटाएं",
   "loading": "लोड हो रहा है...",
   "languageChangedSuccess": "भाषा बदलकर हिन्दी हो गई",
-
   "seatsRequested": "{count, plural, =1{1 सीट का अनुरोध} other{{count} सीटों का अनुरोध}}",
   "seatsAvailable": "{count, plural, =1{1 सीट उपलब्ध} other{{count} सीटें उपलब्ध}}",
   "seatsCount": "{count, plural, =1{1 सीट} other{{count} सीटें}}",
@@ -179,7 +171,6 @@
   "co2Saved": "आपने इस महीने {kg} किग्रा CO₂ बचाया",
   "autoExpiresIn": "स्वीकार न होने पर {min} मिनट में अपने आप समाप्त",
   "stepIndicator": "चरण {current}/{total}",
-
   "findRideAlongRoute": "अपने रूट पर राइड खोजें।",
   "p2pCorridor": "पी2पी कॉरिडोर",
   "goodMorning": "सुप्रभात",
@@ -211,13 +202,11 @@
   "becomeHost": "होस्ट बनें",
   "myBookings": "मेरी बुकिंग",
   "safetyCenter": "सुरक्षा केंद्र",
-
   "errorNetwork": "नेटवर्क त्रुटि. कृपया अपना कनेक्शन जांचें.",
   "errorUnauthorized": "सत्र समाप्त हो गया. कृपया पुनः साइन इन करें.",
   "errorServerError": "सर्वर त्रुटि. कृपया कुछ समय बाद पुनः प्रयास करें.",
   "errorNotFound": "अनुरोधित संसाधन नहीं मिला.",
   "errorUnknown": "कुछ गलत हो गया. कृपया पुनः प्रयास करें.",
-
   "tripPaymentEscrow": "ट्रिप भुगतान और एस्क्रो",
   "sandboxSimulationCheckout": "सैंडबॉक्स सिमुलेशन चेकआउट",
   "simulatedEscrowSandbox": "सिम्युलेटेड एस्क्रो सैंडबॉक्स",
@@ -242,7 +231,6 @@
   "reportNoShow": "अनुपस्थिति दर्ज करें",
   "noShowRecorded": "अनुपस्थिति दर्ज की गई और सत्यापन के लिए भेजी गई",
   "refundRequested": "रिफंड का अनुरोध किया गया",
-
   "transactionHistoryTitle": "लेन-देन इतिहास",
   "escrowLedgerSubtitle": "योगदान और एस्क्रो बहीखाता",
   "totalContributionsLabel": "कुल ईंधन योगदान",
@@ -306,5 +294,16 @@
   "supportTeamSender": "सह्यान सहायता विशेषज्ञ",
   "replyMessageHint": "सहायता के लिए अपना संदेश लिखें...",
   "ticketClosedNotice": "यह सहायता टिकट बंद है। नई पूछताछ के लिए, कृपया एक नया टिकट बनाएं।",
-  "retryAction": "पुनः प्रयास करें"
+  "retryAction": "पुनः प्रयास करें",
+  "findRide": "राइड खोजें",
+  "fromLabel": "कहाँ से",
+  "toLabel": "कहाँ तक",
+  "sharedJourneyMessage": "एक रास्ता। साझा खर्च।",
+  "popularRoutesTitle": "लोकप्रिय मार्ग",
+  "routeShortcutHint": "मार्ग चुनें · उपलब्धता खोजें",
+  "pickupSearchHint": "प्रस्थान शहर या पता",
+  "destinationSearchHint": "कहाँ जाना है?",
+  "shareSeatsTitle": "सीटें साझा करें, यात्रा खर्च बाँटें।",
+  "shareSeatsDescription": "राइड देने के लिए विवरण सत्यापित करें।",
+  "illustrativeRoute": "उदाहरण मार्ग"
 }

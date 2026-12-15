@@ -10,6 +10,7 @@ import 'package:sahyan/features/rides/presentation/screens/ride_details_screen.d
 import 'package:sahyan/features/vehicles/domain/vehicle_model.dart';
 import 'package:sahyan/shared/models/location_model.dart';
 import 'package:sahyan/shared/models/ride_model.dart';
+import 'package:sahyan/features/rides/domain/ride_search_result.dart';
 
 class _FakeBookingsRepo extends Fake implements BookingsRepository {}
 
@@ -77,8 +78,30 @@ RideModel _sampleRide({String id = 'ride_101'}) {
 }
 
 void main() {
+  testWidgets('Ignores stale selected match from a different ride', (
+    tester,
+  ) async {
+    final stale = RideSearchResult(
+      ride: _sampleRide(id: 'different-ride'),
+      pickupDistanceKm: 1,
+      destinationDistanceKm: 1,
+      departureDifferenceMinutes: 0,
+      availableSeats: 1,
+      matchPreview: 'Stale route match',
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [selectedSearchResultProvider.overrideWith((ref) => stale)],
+        child: MaterialApp(home: RideDetailsScreen(initialRide: _sampleRide())),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Stale route match'), findsNothing);
+  });
   group('RideDetailsScreen Navigation & Loading Tests', () {
-    testWidgets('Renders ride details directly when initialRide is supplied', (tester) async {
+    testWidgets('Renders ride details directly when initialRide is supplied', (
+      tester,
+    ) async {
       final ride = _sampleRide();
 
       await tester.binding.setSurfaceSize(const Size(393, 852));
@@ -86,9 +109,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          child: MaterialApp(
-            home: RideDetailsScreen(initialRide: ride),
-          ),
+          child: MaterialApp(home: RideDetailsScreen(initialRide: ride)),
         ),
       );
       await tester.pumpAndSettle();
@@ -99,68 +120,75 @@ void main() {
       expect(find.textContaining('Honda City ZX'), findsOneWidget);
     });
 
-    testWidgets('Fetches ride by ID via rideByIdProvider when rideId is supplied', (tester) async {
-      final mockRepo = _MockRideRepo();
+    testWidgets(
+      'Fetches ride by ID via rideByIdProvider when rideId is supplied',
+      (tester) async {
+        final mockRepo = _MockRideRepo();
 
-      await tester.binding.setSurfaceSize(const Size(393, 852));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.binding.setSurfaceSize(const Size(393, 852));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            rideApiRepositoryProvider.overrideWithValue(mockRepo),
-          ],
-          child: const MaterialApp(
-            home: RideDetailsScreen(rideId: 'ride_101'),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [rideApiRepositoryProvider.overrideWithValue(mockRepo)],
+            child: const MaterialApp(
+              home: RideDetailsScreen(rideId: 'ride_101'),
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Ride Overview'), findsOneWidget);
-      expect(find.text('Rohit Patel'), findsOneWidget);
-      expect(find.textContaining('Honda City ZX'), findsOneWidget);
-    });
+        expect(find.text('Ride Overview'), findsOneWidget);
+        expect(find.text('Rohit Patel'), findsOneWidget);
+        expect(find.textContaining('Honda City ZX'), findsOneWidget);
+      },
+    );
 
-    testWidgets('Shows pending review status banner when user has a pending booking for this ride', (tester) async {
-      final ride = _sampleRide();
-      final pendingBooking = BookingModel(
-        id: 'bk_1',
-        rideId: ride.id,
-        passengerId: 'usr_1',
-        requestedSeats: 1,
-        contributionPerSeat: 520.0,
-        totalContribution: 520.0,
-        status: BookingStatus.pending,
-        pickup: ride.origin,
-        drop: ride.destination,
-        createdAt: DateTime.now(),
-      );
+    testWidgets(
+      'Shows pending review status banner when user has a pending booking for this ride',
+      (tester) async {
+        final ride = _sampleRide();
+        final pendingBooking = BookingModel(
+          id: 'bk_1',
+          rideId: ride.id,
+          passengerId: 'usr_1',
+          requestedSeats: 1,
+          contributionPerSeat: 520.0,
+          totalContribution: 520.0,
+          status: BookingStatus.pending,
+          pickup: ride.origin,
+          drop: ride.destination,
+          createdAt: DateTime.now(),
+        );
 
-      await tester.binding.setSurfaceSize(const Size(393, 852));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
+        await tester.binding.setSurfaceSize(const Size(393, 852));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            bookingsNotifierProvider.overrideWith((ref) {
-              final notifier = BookingsNotifier(_FakeBookingsRepo());
-              notifier.state = AsyncValue.data([pendingBooking]);
-              return notifier;
-            }),
-          ],
-          child: MaterialApp(
-            home: RideDetailsScreen(initialRide: ride),
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              bookingsNotifierProvider.overrideWith((ref) {
+                final notifier = BookingsNotifier(_FakeBookingsRepo());
+                notifier.state = AsyncValue.data([pendingBooking]);
+                return notifier;
+              }),
+            ],
+            child: MaterialApp(home: RideDetailsScreen(initialRide: ride)),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
+        );
+        await tester.pumpAndSettle();
 
-      expect(find.text('Request Under Review (Pending Driver Approval)'), findsOneWidget);
-      expect(find.text('Request Seat'), findsNothing);
-    });
+        expect(
+          find.text('Request Under Review (Pending Driver Approval)'),
+          findsOneWidget,
+        );
+        expect(find.text('Request Seat'), findsNothing);
+      },
+    );
 
-    testWidgets('Shows error view with retry button if ride fetch fails', (tester) async {
+    testWidgets('Shows error view with retry button if ride fetch fails', (
+      tester,
+    ) async {
       final mockRepo = _MockRideRepo()..shouldThrow = true;
 
       await tester.binding.setSurfaceSize(const Size(393, 852));
@@ -168,9 +196,7 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [
-            rideApiRepositoryProvider.overrideWithValue(mockRepo),
-          ],
+          overrides: [rideApiRepositoryProvider.overrideWithValue(mockRepo)],
           child: const MaterialApp(
             home: RideDetailsScreen(rideId: 'ride_invalid'),
           ),

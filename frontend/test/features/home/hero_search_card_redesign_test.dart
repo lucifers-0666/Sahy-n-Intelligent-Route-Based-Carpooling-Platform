@@ -71,13 +71,13 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Where are you heading?'), findsOneWidget);
-        expect(find.text('P2P Corridor'), findsOneWidget);
-        expect(find.text('PICKUP LOCATION'), findsOneWidget);
-        expect(find.text('DESTINATION HUB'), findsOneWidget);
+        expect(find.text('Find Matching Rides'), findsOneWidget);
+        expect(find.text('P2P Corridor'), findsNothing);
+        expect(find.text('From'), findsOneWidget);
+        expect(find.text('To'), findsOneWidget);
         expect(find.text('Ahmedabad'), findsOneWidget);
         expect(find.text('Vadodara'), findsOneWidget);
-        expect(find.text('FREQUENT CORRIDORS'), findsOneWidget);
+        expect(find.text('FREQUENT CORRIDORS'), findsNothing);
         expect(find.text('Find Matching Rides'), findsOneWidget);
       },
     );
@@ -123,49 +123,6 @@ void main() {
         expect(swapped, isTrue);
         expect(originCtrl.text, 'Vadodara');
         expect(destCtrl.text, 'Ahmedabad');
-      },
-    );
-
-    testWidgets(
-      'selecting frequent corridor populates origin and destination',
-      (tester) async {
-        Map<String, dynamic>? selected;
-        await tester.pumpWidget(
-          createTestableWidget(
-            child: StatefulBuilder(
-              builder: (context, setState) {
-                return HeroSearchCard(
-                  originController: originCtrl,
-                  destinationController: destCtrl,
-                  onSwap: () {},
-                  onSelectCorridor: (c) {
-                    selected = c;
-                    originCtrl.text = c['from'] as String;
-                    destCtrl.text = c['to'] as String;
-                    setState(() {});
-                  },
-                  selectedDate: DateTime(2026, 10, 20),
-                  selectedTime: const TimeOfDay(hour: 9, minute: 30),
-                  onPickDateTime: () {},
-                  selectedSeats: 2,
-                  onSeatsChanged: (_) {},
-                  onSearch: () {},
-                );
-              },
-            ),
-          ),
-        );
-        await tester.pumpAndSettle();
-
-        final chip = find.text('Bhuj → Ahmd');
-        expect(chip, findsOneWidget);
-
-        await tester.tap(chip);
-        await tester.pumpAndSettle();
-
-        expect(selected, isNotNull);
-        expect(originCtrl.text, 'Bhuj');
-        expect(destCtrl.text, 'Ahmd');
       },
     );
 
@@ -267,10 +224,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('PASSENGERS'), findsOneWidget);
+        expect(find.text('Passengers'), findsOneWidget);
         expect(find.text('2 seats'), findsOneWidget);
 
-        final passengerRow = find.text('PASSENGERS');
+        final passengerRow = find.text('Passengers');
         await tester.tap(passengerRow);
         await tester.pumpAndSettle();
 
@@ -488,7 +445,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Where are you heading?'), findsOneWidget);
+        expect(find.text('Find Matching Rides'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },
     );

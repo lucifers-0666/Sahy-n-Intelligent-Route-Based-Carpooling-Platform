@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,7 +29,7 @@ enum _LoginMode { phoneOtp, password }
 /// - Single mode switcher text link (eliminates redundant tab and link duplicates)
 /// - Strict Indian mobile validation: ^[6-9]\d{9}$
 /// - Phone formatting (98765 43210) without cursor corruption
-/// - Sticky primary CTA above keyboard
+/// - Primary action beside its inputs in a keyboard-aware scroll view
 /// - Zero emojis across all code and UI text
 class LoginScreen extends ConsumerStatefulWidget {
   final String? initialMethod;
@@ -274,7 +273,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final textColor = isDark ? AppColors.darkText : AppColors.ink;
     const mutedColor = Color(0xFF5B6B66);
-    final bottomPadding = MediaQuery.of(context).padding.bottom;
     final l10n = context.l10n;
 
     // Only show Google button if configured on platform
@@ -304,6 +302,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
+        systemOverlayStyle: isDark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
         leading: IconButton(
           icon: Icon(Icons.arrow_back, size: 22, color: textColor),
           onPressed: () {
@@ -341,9 +342,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [SahyanLogo.mark(size: 34)],
+                            children: [SahyanLogo.horizontal(size: 30)],
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 16),
 
                           // Headline & Subline
                           Text(
@@ -457,6 +458,53 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
                           const SizedBox(height: 16),
 
+                          // Primary action follows the relevant inputs.
+                          SahyanButton(
+                            text: _mode == _LoginMode.phoneOtp
+                                ? l10n.getOtp
+                                : 'Sign In',
+                            variant: SahyanButtonVariant.primary,
+                            size: SahyanButtonSize.large,
+                            isLoading: _mode == _LoginMode.phoneOtp
+                                ? _isRequestingOtp
+                                : _isSigningIn,
+                            isInvalid:
+                                _mode == _LoginMode.phoneOtp && !_isPhoneValid,
+                            onPressed: _mode == _LoginMode.phoneOtp
+                                ? _handleGetOtp
+                                : _handlePasswordLogin,
+                          ),
+                          const SizedBox(height: 12),
+
+                          // Single-line Terms Caption
+                          Center(
+                            child: GestureDetector(
+                              onTap: () => SahyanLegalSheet.show(context),
+                              child: Text.rich(
+                                TextSpan(
+                                  text: l10n.termsConsentPrefix,
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                    color: mutedColor,
+                                  ),
+                                  children: [
+                                    TextSpan(
+                                      text: l10n.termsAndPrivacy,
+                                      style: GoogleFonts.plusJakartaSans(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.brandBright,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+
                           // Single Mode Switcher Text Link
                           Center(
                             child: TextButton(
@@ -541,68 +589,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                   ),
-
-                  // 2. Sticky Bottom Section Above Keyboard
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      20.0,
-                      8.0,
-                      20.0,
-                      math.max(bottomPadding, 12.0),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // Primary Action Button (Sticky)
-                        SahyanButton(
-                          text: _mode == _LoginMode.phoneOtp
-                              ? l10n.getOtp
-                              : 'Sign In',
-                          variant: SahyanButtonVariant.primary,
-                          size: SahyanButtonSize.large,
-                          isLoading: _mode == _LoginMode.phoneOtp
-                              ? _isRequestingOtp
-                              : _isSigningIn,
-                          isInvalid:
-                              _mode == _LoginMode.phoneOtp && !_isPhoneValid,
-                          onPressed: _mode == _LoginMode.phoneOtp
-                              ? _handleGetOtp
-                              : _handlePasswordLogin,
-                        ),
-                        const SizedBox(height: 12),
-
-                        // Single-line Terms Caption
-                        Center(
-                          child: GestureDetector(
-                            onTap: () => SahyanLegalSheet.show(context),
-                            child: Text.rich(
-                              TextSpan(
-                                text: l10n.termsConsentPrefix,
-                                style: GoogleFonts.plusJakartaSans(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w500,
-                                  color: mutedColor,
-                                ),
-                                children: [
-                                  TextSpan(
-                                    text: l10n.termsAndPrivacy,
-                                    style: GoogleFonts.plusJakartaSans(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.brandBright,
-                                      decoration: TextDecoration.underline,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -635,13 +621,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             : Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text(
-                    'G',
-                    style: GoogleFonts.plusJakartaSans(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                      color: const Color(0xFF4285F4),
-                    ),
+                  Image.asset(
+                    'assets/branding/google_g.png',
+                    width: 20,
+                    height: 20,
+                    excludeFromSemantics: true,
                   ),
                   const SizedBox(width: 10),
                   Text(

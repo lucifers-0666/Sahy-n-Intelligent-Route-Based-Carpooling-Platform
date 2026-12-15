@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/config/app_region.dart';
 import '../../../../app/theme/app_colors.dart';
-import '../../../../core/theme/app_theme.dart';
+import '../../../../app/theme/app_theme.dart';
 import '../../../../core/location/data/providers/geolocator_provider.dart';
 import '../../../../core/location/domain/gps_provider.dart';
 import '../../../../shared/models/location_model.dart';
@@ -22,11 +22,9 @@ import '../../../../app/providers/user_mode_provider.dart';
 import '../widgets/hero_search_card.dart';
 import '../../../../core/localization/l10n_extension.dart';
 import '../../../../core/widgets/sahyan_avatar.dart';
+import '../../../../shared/widgets/sahyan_logo.dart';
 
-/// Single-Screen Hybrid UI/UX Redesigned Home Screen for Sahyān.
-/// Blends modern smartphone-native mobility ergonomics (JoyRide-inspired clarity)
-/// with Sahyān's proprietary converging corridor matching, explainable Route Match Score,
-/// contextual journey awareness, and non-commercial P2P cost sharing.
+/// Search-first home with route shortcuts and current journey context.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -34,8 +32,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen>
-    with TickerProviderStateMixin {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   final TextEditingController _originController = TextEditingController(
     text: AppRegion.fallbackCity,
   );
@@ -50,83 +47,60 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   );
   LocationModel _destinationLocation = LocationModel.fromCoordinates(
     name: '',
-    latitude: AppRegion.fallbackLatitude,
-    longitude: AppRegion.fallbackLongitude,
+    latitude: 0,
+    longitude: 0,
   );
 
   int _selectedSeats = 2;
   DateTime _selectedDate = DateTime.now();
   TimeOfDay _selectedTime = const TimeOfDay(hour: 17, minute: 30);
 
-  // Pulsating dot animation controller
-  late final AnimationController _pulseController;
-  late final Animation<double> _pulseAnimation;
-
   static const List<Map<String, dynamic>> _quickCorridors = [
     {
       'from': 'Ahmedabad',
       'to': 'Vadodara',
-      'price': 150,
+
       'fromLat': 23.0225,
       'fromLng': 72.5714,
       'toLat': 22.3072,
       'toLng': 73.1812,
       'viaHighway': 'NE1',
-      'matchScore': 95,
     },
     {
       'from': 'Surat',
       'to': 'Mumbai',
-      'price': 380,
+
       'fromLat': 21.1702,
       'fromLng': 72.8311,
       'toLat': 19.0760,
       'toLng': 72.8777,
       'viaHighway': 'NH48',
-      'matchScore': 92,
     },
     {
       'from': 'Gandhinagar',
       'to': 'Ahmedabad',
-      'price': 80,
+
       'fromLat': 23.2156,
       'fromLng': 72.6369,
       'toLat': 23.0225,
       'toLng': 72.5714,
       'viaHighway': 'SG Highway',
-      'matchScore': 96,
     },
     {
       'from': 'Rajkot',
       'to': 'Ahmedabad',
-      'price': 250,
+
       'fromLat': 22.3039,
       'fromLng': 70.8022,
       'toLat': 23.0225,
       'toLng': 72.5714,
       'viaHighway': 'NH47',
-      'matchScore': 90,
     },
   ];
 
   @override
   void initState() {
     super.initState();
-    final isTest = WidgetsBinding.instance.toString().contains(
-      'TestWidgetsFlutterBinding',
-    );
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    );
-    if (!isTest) {
-      _pulseController.repeat(reverse: true);
-    } else {
-      _pulseController.value = 1.0;
-    }
-    _pulseAnimation = Tween<double>(begin: 0.6, end: 1.0).animate(
-      CurvedAnimation(parent: _pulseController, curve: Curves.easeInOut),
-    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final user = ref.read(authProvider).user;
       final city = user?.city.trim();
@@ -138,8 +112,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             _originController.text = city;
             _originLocation = LocationModel.fromCoordinates(
               name: city,
-              latitude: AppRegion.fallbackLatitude,
-              longitude: AppRegion.fallbackLongitude,
+              latitude: city == AppRegion.fallbackCity
+                  ? AppRegion.fallbackLatitude
+                  : 0,
+              longitude: city == AppRegion.fallbackCity
+                  ? AppRegion.fallbackLongitude
+                  : 0,
             );
           });
         }
@@ -178,7 +156,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   void dispose() {
-    _pulseController.dispose();
     _originController.dispose();
     _destinationController.dispose();
     super.dispose();
@@ -204,21 +181,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       _destinationController.text = corridor['to'] as String;
       _originLocation = LocationModel.fromCoordinates(
         name: corridor['from'] as String,
-        latitude:
-            (corridor['fromLat'] as num?)?.toDouble() ??
-            AppRegion.fallbackLatitude,
-        longitude:
-            (corridor['fromLng'] as num?)?.toDouble() ??
-            AppRegion.fallbackLongitude,
+        latitude: (corridor['fromLat'] as num?)?.toDouble() ?? 0,
+        longitude: (corridor['fromLng'] as num?)?.toDouble() ?? 0,
       );
       _destinationLocation = LocationModel.fromCoordinates(
         name: corridor['to'] as String,
-        latitude:
-            (corridor['toLat'] as num?)?.toDouble() ??
-            AppRegion.fallbackLatitude,
-        longitude:
-            (corridor['toLng'] as num?)?.toDouble() ??
-            AppRegion.fallbackLongitude,
+        latitude: (corridor['toLat'] as num?)?.toDouble() ?? 0,
+        longitude: (corridor['toLng'] as num?)?.toDouble() ?? 0,
       );
     });
   }
@@ -286,10 +255,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> _navigateToDateTimeSelection() async {
     final result = await context.push<Map<String, dynamic>>(
       '/travel-date-time',
-      extra: {
-        'date': _selectedDate,
-        'time': _selectedTime,
-      },
+      extra: {'date': _selectedDate, 'time': _selectedTime},
     );
     if (result != null && mounted) {
       final pickedDate = result['date'] as DateTime?;
@@ -315,7 +281,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     }
   }
 
-
   void _handleSearch() {
     HapticFeedback.mediumImpact();
     final originText = _originController.text.trim();
@@ -324,9 +289,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (originText.isEmpty || destText.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            'Please specify both origin and destination corridors.',
-          ),
+          content: Text('Choose your pickup and destination.'),
           backgroundColor: SahyanColors.urgentCoral,
         ),
       );
@@ -341,18 +304,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     final activeOrigin = _originLocation.name == originText
         ? _originLocation
-        : LocationModel.fromCoordinates(
-            name: originText,
-            latitude: _originLocation.latitude,
-            longitude: _originLocation.longitude,
-          );
+        : null;
     final activeDest = _destinationLocation.name == destText
         ? _destinationLocation
-        : LocationModel.fromCoordinates(
-            name: destText,
-            latitude: _destinationLocation.latitude,
-            longitude: _destinationLocation.longitude,
-          );
+        : null;
+    if (activeOrigin == null ||
+        activeDest == null ||
+        (activeOrigin.latitude == 0 && activeOrigin.longitude == 0) ||
+        (activeDest.latitude == 0 && activeDest.longitude == 0)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Select each place from the suggestions or map before searching.',
+          ),
+        ),
+      );
+      return;
+    }
 
     ref.read(rideSearchQueryProvider.notifier).state = RideSearchQuery(
       origin: originText,
@@ -365,30 +333,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
 
     context.push('/search-results');
-  }
-
-  String _getTimeGreeting(BuildContext context) {
-    final hour = DateTime.now().hour;
-    if (hour >= 4 && hour < 12) return context.l10n.goodMorning;
-    if (hour >= 12 && hour < 17) return context.l10n.goodAfternoon;
-    return context.l10n.goodEvening;
-  }
-
-  String _getTimeSubtitle() {
-    final hour = DateTime.now().hour;
-    if (hour >= 4 && hour < 7) {
-      return 'Smooth Gujarat highways await';
-    }
-    if (hour >= 7 && hour < 12) {
-      return 'Ready for your morning commute?';
-    }
-    if (hour >= 12 && hour < 17) {
-      return 'Seamless, shared & green journeys';
-    }
-    if (hour >= 17 && hour < 21) {
-      return 'Verified rides on your route home';
-    }
-    return 'Safe travels with verified carpoolers';
   }
 
   String _getActiveCity(UserModel? user) {
@@ -410,15 +354,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   }
 
   Widget _buildRoleSelectorPill(UserModel? user) {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
     final modeState = ref.watch(userModeProvider);
     final isDriver = modeState.isDriverMode;
     final isDriverEligible = user?.isDriverEligible ?? false;
+    final activePillColor = isDark ? tokens.mint : tokens.brand;
+    final activeTextColor = isDark ? AppColors.ink : AppColors.white;
 
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.white,
+        color: tokens.card,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border, width: 0.8),
+        border: Border.all(color: tokens.border, width: 0.8),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -443,12 +391,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  duration: Duration(
+                    milliseconds: MediaQuery.disableAnimationsOf(context)
+                        ? 0
+                        : 200,
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                   decoration: BoxDecoration(
-                    color: !isDriver
-                        ? AppColors.primaryForest
-                        : Colors.transparent,
+                    color: !isDriver ? activePillColor : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: FittedBox(
@@ -460,22 +410,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         Icon(
                           Icons.person_search_rounded,
                           size: 16,
-                          color: !isDriver
-                              ? AppColors.white
-                              : AppColors.textSecondary,
+                          color: !isDriver ? activeTextColor : tokens.muted,
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          context.l10n.takeRide,
+                          context.l10n.findRide,
                           style: TextStyle(
                             fontFamily: 'Plus Jakarta Sans',
                             fontSize: 12.5,
                             fontWeight: !isDriver
                                 ? FontWeight.w700
                                 : FontWeight.w600,
-                            color: !isDriver
-                                ? AppColors.white
-                                : AppColors.textSecondary,
+                            color: !isDriver ? activeTextColor : tokens.muted,
                           ),
                         ),
                       ],
@@ -497,19 +443,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     ref
                         .read(userModeProvider.notifier)
                         .setOperationalMode(OperationalMode.driver);
-                    context.push('/offer-ride');
                   } else {
                     context.push('/driver-onboarding');
                   }
                 },
                 borderRadius: BorderRadius.circular(12),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  duration: Duration(
+                    milliseconds: MediaQuery.disableAnimationsOf(context)
+                        ? 0
+                        : 200,
+                  ),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
                   decoration: BoxDecoration(
-                    color: isDriver
-                        ? AppColors.primaryForest
-                        : Colors.transparent,
+                    color: isDriver ? activePillColor : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: FittedBox(
@@ -521,24 +468,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         Icon(
                           Icons.directions_car_rounded,
                           size: 16,
-                          color: isDriver
-                              ? AppColors.white
-                              : AppColors.textSecondary,
+                          color: isDriver ? activeTextColor : tokens.muted,
                         ),
                         const SizedBox(width: 6),
                         Text(
-                          isDriverEligible
-                              ? context.l10n.offerRide
-                              : context.l10n.becomeHost,
+                          context.l10n.offerRide,
                           style: TextStyle(
                             fontFamily: 'Plus Jakarta Sans',
                             fontSize: 12.5,
                             fontWeight: isDriver
                                 ? FontWeight.w700
                                 : FontWeight.w600,
-                            color: isDriver
-                                ? AppColors.white
-                                : AppColors.textSecondary,
+                            color: isDriver ? activeTextColor : tokens.muted,
                           ),
                         ),
                       ],
@@ -547,6 +488,116 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 ),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDriverModeCard(List<RideModel> myRides) {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final primaryAccent = isDark ? tokens.mint : tokens.brand;
+    final upcomingRides = myRides
+        .where(
+          (r) =>
+              r.status == RideStatus.scheduled || r.status == RideStatus.active,
+        )
+        .toList();
+    final totalOpenSeats = upcomingRides.fold<int>(
+      0,
+      (sum, r) => sum + r.availableSeats,
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: tokens.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: tokens.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: tokens.surfaceHigh,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.directions_car_filled_rounded,
+                  color: primaryAccent,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Driver workspace',
+                      style: TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: tokens.ink,
+                      ),
+                    ),
+                    Text(
+                      '${upcomingRides.length} upcoming ride${upcomingRides.length == 1 ? '' : 's'} \u2022 $totalOpenSeats seat${totalOpenSeats == 1 ? '' : 's'} open',
+                      style: TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        fontSize: 12.5,
+                        color: tokens.muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () => context.push('/offer-ride'),
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+              label: Text(context.l10n.offerRide),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: primaryAccent,
+                foregroundColor: isDark ? AppColors.ink : AppColors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(vertical: 13),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/driver/rides'),
+                  icon: const Icon(Icons.alt_route_rounded, size: 16),
+                  label: const Text('Published rides'),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => context.push('/vehicles'),
+                  icon: const Icon(Icons.garage_outlined, size: 16),
+                  label: const Text('My vehicles'),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -589,612 +640,197 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       });
     }
 
+    final tokens = context.sahyanTokens;
+    final primaryAccent = context.isDark ? tokens.mint : tokens.brand;
+    final isDriverMode = ref.watch(userModeProvider).isDriverMode;
+    final myRides = myRidesAsync.valueOrNull ?? const <RideModel>[];
+    final bottomSpace = MediaQuery.paddingOf(context).bottom + 24;
     return Scaffold(
-      backgroundColor: AppColors.canvasLight,
+      backgroundColor: tokens.canvas,
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            // ──────────────────────────────────────────────────────────────
-            // 1. Editorial Smartphone-Native Header Bar
-            // ──────────────────────────────────────────────────────────────
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-              sliver: SliverToBoxAdapter(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Left: Brand tag + Time Greeting + Location pill
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Brand tag: SAHYAN
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 6,
-                                  height: 6,
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.deepEmerald,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                                const Text(
-                                  'SAHYAN',
-                                  style: TextStyle(
-                                    fontFamily: 'Plus Jakarta Sans',
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    color: AppColors.deepEmerald,
-                                    letterSpacing: 2.0,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          // Dynamic Greeting
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              '${_getTimeGreeting(context)}, $displayName',
-                              style: const TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                fontSize: 22,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -0.5,
-                                color: AppColors.primaryText,
-                              ),
-                              maxLines: 1,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          // Contextual subtitle with warmth and uniqueness
-                          Text(
-                            _getTimeSubtitle(),
-                            style: const TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.mutedText,
-                              letterSpacing: -0.1,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          const SizedBox(height: 6),
-                          // Active Regional Transit Hub Pill
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                onTap: _selectPickupLocation,
-                                borderRadius: BorderRadius.circular(999),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 9,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryLight,
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: AppColors.softMint.withValues(
-                                        alpha: 0.6,
-                                      ),
-                                      width: 0.8,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 6,
-                                        height: 6,
-                                        decoration: const BoxDecoration(
-                                          color: AppColors.softMint,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 5),
-                                      const Icon(
-                                        Icons.location_on_rounded,
-                                        size: 12,
-                                        color: AppColors.deepEmerald,
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Text(
-                                        _getActiveCity(user),
-                                        style: const TextStyle(
-                                          fontFamily: 'Plus Jakarta Sans',
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.deepEmerald,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                      const SizedBox(width: 3),
-                                      const Icon(
-                                        Icons.keyboard_arrow_down_rounded,
-                                        size: 13,
-                                        color: AppColors.deepEmerald,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    const SizedBox(width: 12),
-
-                    // Right: Notification Bell + Profile Avatar
-                    Row(
-                      children: [
-                        // Notification Bell
-                        Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Material(
-                              color: AppColors.white,
-                              shape: const CircleBorder(
-                                side: BorderSide(
-                                  color: AppColors.border,
-                                  width: 0.8,
-                                ),
-                              ),
-                              child: InkWell(
-                                onTap: () => context.push('/notifications'),
-                                customBorder: const CircleBorder(),
-                                child: const SizedBox(
-                                  width: 40,
-                                  height: 40,
-                                  child: Center(
-                                    child: Icon(
-                                      Icons.notifications_outlined,
-                                      size: 20,
-                                      color: AppColors.primaryText,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                            if (unreadNotifs > 0)
-                              Positioned(
-                                top: -2,
-                                right: -2,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 5,
-                                    vertical: 1,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: AppColors.deepEmerald,
-                                    borderRadius: BorderRadius.circular(10),
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                  constraints: const BoxConstraints(
-                                    minWidth: 16,
-                                    minHeight: 16,
-                                  ),
-                                  child: Text(
-                                    '$unreadNotifs',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(width: 10),
-
-                        // User Avatar with Verified Badge
-                        SahyanAvatar(
-                          imageUrl: user?.profilePhoto,
-                          name: displayName,
-                          radius: 21,
-                          isVerified: user?.isVerified ?? false,
-                          backgroundColor: AppColors.primaryLight,
-                          foregroundColor: AppColors.deepEmerald,
-                          borderColor: AppColors.softMint,
-                          borderWidth: 1.5,
-                          onTap: () => context.push('/profile'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // ──────────────────────────────────────────────────────────────
-            // 1b. Role Mode Switcher Pill (Take a Ride / Offer a Ride)
-            // ──────────────────────────────────────────────────────────────
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
-              sliver: SliverToBoxAdapter(
-                child: _buildRoleSelectorPill(user),
-              ),
-            ),
-
-            // ──────────────────────────────────────────────────────────────
-            // 2. Contextual Active Trip Card (If user has upcoming booking/ride)
-            // ──────────────────────────────────────────────────────────────
-            if (activeBooking != null || activeDriverRide != null)
-              SliverPadding(
-                padding: const EdgeInsets.fromLTRB(20, 2, 20, 12),
-                sliver: SliverToBoxAdapter(
-                  child: _ActiveJourneyCard(
-                    booking: activeBooking,
-                    driverRide: activeDriverRide,
-                    onTap: () {
-                      if (activeBooking != null) {
-                        context.push('/bookings');
-                      } else {
-                        context.push('/offer-ride');
-                      }
-                    },
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, bottomSpace),
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: SahyanLogo.horizontal(size: 28),
                   ),
                 ),
-              ),
-
-            // ──────────────────────────────────────────────────────────────
-            // 3. Hero Route-Search Bento Module
-            // ──────────────────────────────────────────────────────────────
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
-              sliver: SliverToBoxAdapter(
-                child: HeroSearchCard(
-                  originController: _originController,
-                  destinationController: _destinationController,
-                  onSwap: _swapLocations,
-                  onSelectCorridor: _selectQuickCorridor,
-                  selectedDate: _selectedDate,
-                  selectedTime: _selectedTime,
-                  onPickDateTime: _navigateToDateTimeSelection,
-                  onOpenDateTime: _navigateToDateTimeSelection,
-                  selectedSeats: _selectedSeats,
-                  onSeatsChanged: (val) => setState(() => _selectedSeats = val),
-                  onOpenPassengers: _navigateToPassengerSelection,
-                  onSearch: _handleSearch,
-                  popularCorridors: quickCorridors,
-                  onTapPickup: _selectPickupLocation,
-                  onTapDestination: _selectDestinationLocation,
-                  onSelectPickupOnMap: _selectPickupOnMap,
-                  onSelectDestinationOnMap: _selectDestinationOnMap,
-                  onOriginLocationSelected: (loc) =>
-                      setState(() => _originLocation = loc),
-                  onDestinationLocationSelected: (loc) =>
-                      setState(() => _destinationLocation = loc),
+                IconButton(
+                  tooltip:
+                      'Notifications${unreadNotifs > 0 ? ' ($unreadNotifs unread)' : ''}',
+                  onPressed: () => context.push('/notifications'),
+                  icon: Badge(
+                    isLabelVisible: unreadNotifs > 0,
+                    label: Text('$unreadNotifs'),
+                    child: const Icon(Icons.notifications_outlined),
+                  ),
                 ),
+                Semantics(
+                  button: true,
+                  label: context.l10n.navProfile,
+                  child: InkWell(
+                    onTap: () => context.push('/profile'),
+                    borderRadius: BorderRadius.circular(24),
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: SahyanAvatar(
+                        name: user?.name ?? displayName,
+                        radius: 20,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: _selectPickupLocation,
+                icon: const Icon(Icons.location_on_outlined, size: 16),
+                label: Text(_getActiveCity(user)),
               ),
             ),
-
-            // ──────────────────────────────────────────────────────────────
-            // 4. Quick Action Shortcuts (Mobility Ergonomics)
-            // ──────────────────────────────────────────────────────────────
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-              sliver: SliverToBoxAdapter(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _QuickActionTile(
-                        icon: Icons.add_road_rounded,
-                        label: context.l10n.offerRide,
-                        caption: context.l10n.publishRide,
-                        onTap: () => context.push('/offer-ride'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _QuickActionTile(
-                        icon: Icons.confirmation_number_outlined,
-                        label: context.l10n.myBookings,
-                        caption: context.l10n.tabActive,
-                        onTap: () => context.push('/bookings'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _QuickActionTile(
-                        icon: Icons.shield_outlined,
-                        label: context.l10n.safetyCenter,
-                        caption: 'SOS 24/7',
-                        onTap: () => context.push('/safety-center'),
-                      ),
-                    ),
-                  ],
-                ),
+            Text(
+              isDriverMode ? 'Ready to drive?' : context.l10n.whereHeading,
+              style: TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+                color: tokens.ink,
               ),
             ),
-
-            // ──────────────────────────────────────────────────────────────
-            // 5. Section Header: Popular Highway Corridors
-            // ──────────────────────────────────────────────────────────────
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-              sliver: SliverToBoxAdapter(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        context.l10n.popularHighwayCorridors,
-                        style: const TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.4,
-                          color: AppColors.primaryText,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+            const SizedBox(height: 4),
+            Text(
+              isDriverMode
+                  ? 'Manage your scheduled rides, open seats, and passenger requests.'
+                  : context.l10n.findRideAlongRoute,
+              style: TextStyle(fontSize: 15, color: tokens.muted),
+            ),
+            const SizedBox(height: 16),
+            _buildRoleSelectorPill(user),
+            const SizedBox(height: 12),
+            if (isDriverMode) ...[
+              _buildDriverModeCard(myRides),
+              if (activeDriverRide != null || activeBooking != null) ...[
+                const SizedBox(height: 16),
+                _ActiveJourneyCard(
+                  booking: activeBooking,
+                  driverRide: activeDriverRide,
+                  onTap: () => context.push(
+                    activeDriverRide != null ? '/driver/rides' : '/bookings',
+                  ),
+                ),
+              ],
+            ] else ...[
+              HeroSearchCard(
+                originController: _originController,
+                destinationController: _destinationController,
+                onSwap: _swapLocations,
+                onSelectCorridor: _selectQuickCorridor,
+                selectedDate: _selectedDate,
+                selectedTime: _selectedTime,
+                onPickDateTime: _navigateToDateTimeSelection,
+                onOpenDateTime: _navigateToDateTimeSelection,
+                selectedSeats: _selectedSeats,
+                onSeatsChanged: (val) => setState(() => _selectedSeats = val),
+                onOpenPassengers: _navigateToPassengerSelection,
+                onSearch: _handleSearch,
+                popularCorridors: const [],
+                onTapPickup: _selectPickupLocation,
+                onTapDestination: _selectDestinationLocation,
+                onSelectPickupOnMap: _selectPickupOnMap,
+                onSelectDestinationOnMap: _selectDestinationOnMap,
+                onOriginLocationSelected: (loc) =>
+                    setState(() => _originLocation = loc),
+                onDestinationLocationSelected: (loc) =>
+                    setState(() => _destinationLocation = loc),
+              ),
+              if (activeBooking != null || activeDriverRide != null) ...[
+                const SizedBox(height: 16),
+                _ActiveJourneyCard(
+                  booking: activeBooking,
+                  driverRide: activeDriverRide,
+                  onTap: () => context.push(
+                    activeBooking != null ? '/bookings' : '/offer-ride',
+                  ),
+                ),
+              ],
+            ],
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: tokens.surfaceHigh,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      context.l10n.sharedJourneyMessage,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.ink,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    _PulsatingTelematics(animation: _pulseAnimation),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 12),
+                  Icon(
+                    Icons.alt_route_rounded,
+                    size: 48,
+                    color: primaryAccent,
+                  ),
+                ],
               ),
             ),
-
-            // ──────────────────────────────────────────────────────────────
-            // 6. Intelligent Route Corridor Cards & Trust Banner
-            // ──────────────────────────────────────────────────────────────
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 110),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate([
-                  // Corridor 1: Ahmedabad -> Vadodara
-                  _CorridorBentoCard(
-                    routeName:
-                        '${quickCorridors.isNotEmpty ? quickCorridors[0]['from'] : 'Ahmedabad'} → ${quickCorridors.isNotEmpty ? quickCorridors[0]['to'] : 'Vadodara'} Express',
-                    speedLabel: 'Expressway Corridor',
-                    driverInfo: 'Regular daily commuter route',
-                    matchScoreText: '95% Corridor Match',
-                    badges: [
-                      'via ${quickCorridors.isNotEmpty ? quickCorridors[0]['viaHighway'] ?? 'NE1' : 'NE1'}',
-                      'Direct Transit',
-                    ],
-                    badgeVariants: const [
-                      PillTagVariant.neutral,
-                      PillTagVariant.mint,
-                    ],
-                    badgeIcons: const [null, Icons.alt_route_rounded],
-                    price:
-                        '₹${quickCorridors.isNotEmpty ? quickCorridors[0]['price'] : 150} / seat',
-                    onTap: () {
-                      _originController.text = quickCorridors.isNotEmpty
-                          ? quickCorridors[0]['from']
-                          : 'Ahmedabad';
-                      _destinationController.text = quickCorridors.isNotEmpty
-                          ? quickCorridors[0]['to']
-                          : 'Vadodara';
-                      _handleSearch();
-                    },
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // Corridor 2: Surat -> Mumbai
-                  _CorridorBentoCard(
-                    routeName:
-                        '${quickCorridors.length > 1 ? quickCorridors[1]['from'] : 'Surat'} → ${quickCorridors.length > 1 ? quickCorridors[1]['to'] : 'Mumbai'} Highway',
-                    speedLabel: 'Direct Route',
-                    driverInfo: 'Interstate carpool corridor',
-                    matchScoreText: '92% Corridor Match',
-                    badges: [
-                      'via ${quickCorridors.length > 1 ? quickCorridors[1]['viaHighway'] ?? 'NH48' : 'NH48'}',
-                      'Verified Hosts',
-                    ],
-                    badgeVariants: const [
-                      PillTagVariant.neutral,
-                      PillTagVariant.mint,
-                    ],
-                    badgeIcons: const [
-                      null,
-                      Icons.check_circle_outline_rounded,
-                    ],
-                    price:
-                        '₹${quickCorridors.length > 1 ? quickCorridors[1]['price'] : 380} / seat',
-                    onTap: () {
-                      _originController.text = quickCorridors.length > 1
-                          ? quickCorridors[1]['from']
-                          : 'Surat';
-                      _destinationController.text = quickCorridors.length > 1
-                          ? quickCorridors[1]['to']
-                          : 'Mumbai';
-                      _handleSearch();
-                    },
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  // 7. Verified Platform Community Trust Card (No fake statistics)
-                  BentoContainer(
-                    padding: const EdgeInsets.all(16),
-                    borderRadius: BorderRadius.circular(18),
-                    color: AppColors.white,
-                    borderSide: const BorderSide(
-                      color: AppColors.border,
-                      width: 0.8,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryLight,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: const Icon(
-                            Icons.verified_user_rounded,
-                            color: AppColors.deepEmerald,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                context.l10n.verifiedCarpoolCommunity,
-                                style: const TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primaryText,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                context.l10n.communityVerifiedSubtitle,
-                                style: const TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
-                                  fontSize: 12,
-                                  color: AppColors.mutedText,
-                                  fontWeight: FontWeight.w500,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // 8. Highway Transit Flow Card
-                  BentoContainer(
-                    padding: const EdgeInsets.all(16),
-                    borderRadius: BorderRadius.circular(18),
-                    color: AppColors.white,
-                    borderSide: const BorderSide(
-                      color: AppColors.border,
-                      width: 0.8,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryLight,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            Icons.traffic_rounded,
-                            color: AppColors.deepEmerald,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                context.l10n.standardCorridorFlow,
-                                style: const TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primaryText,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                context.l10n.directIntercityTransit,
-                                style: const TextStyle(
-                                  fontFamily: 'Plus Jakarta Sans',
-                                  fontSize: 12,
-                                  color: AppColors.mutedText,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const Icon(
-                          Icons.arrow_forward_ios_rounded,
-                          size: 14,
-                          color: AppColors.border,
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // 9. Non-Commercial P2P Compliance Disclaimer
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: AppColors.border,
-                        width: 0.8,
-                      ),
-                    ),
-                    child: const Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          Icons.info_outline_rounded,
-                          size: 16,
-                          color: AppColors.mutedText,
-                        ),
-                        SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Sahyān is a non-commercial peer-to-peer carpooling platform. All amounts indicate passenger fuel and toll cost-sharing only.',
-                            style: TextStyle(
-                              fontFamily: 'Plus Jakarta Sans',
-                              fontSize: 11,
-                              color: AppColors.mutedText,
-                              height: 1.4,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ]),
+            const SizedBox(height: 24),
+            Text(
+              context.l10n.popularRoutesTitle,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: tokens.ink,
               ),
+            ),
+            const SizedBox(height: 8),
+            for (final corridor in quickCorridors.take(4)) ...[
+              Material(
+                color: tokens.card,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  side: BorderSide(color: tokens.border),
+                ),
+                child: ListTile(
+                  title: Text(
+                    '${corridor['from']} → ${corridor['to']}',
+                    style: TextStyle(color: tokens.ink),
+                  ),
+                  subtitle: Text(
+                    context.l10n.routeShortcutHint,
+                    style: TextStyle(color: tokens.muted),
+                  ),
+                  trailing: Icon(
+                    Icons.chevron_right_rounded,
+                    color: tokens.muted,
+                  ),
+                  onTap: () {
+                    _selectQuickCorridor(corridor);
+                    _handleSearch();
+                  },
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 8),
+            TextButton.icon(
+              onPressed: () => context.push('/safety-center'),
+              icon: const Icon(Icons.shield_outlined),
+              label: Text(context.l10n.safetyCenter),
             ),
           ],
         ),
@@ -1237,27 +873,30 @@ class _ActiveJourneyCard extends StatelessWidget {
         ? 'Active Route'
         : (booking!.status == BookingStatus.accepted ? 'Confirmed' : 'Pending');
 
+    final tokens = context.sahyanTokens;
+    final primaryAccent = context.isDark ? tokens.mint : tokens.brand;
+
     return BentoContainer(
       onTap: onTap,
       padding: const EdgeInsets.all(16),
       borderRadius: BorderRadius.circular(18),
       borderSide: BorderSide(
-        color: AppColors.softMint.withValues(alpha: 0.6),
+        color: tokens.border,
         width: 0.8,
       ),
-      color: AppColors.lightSurface,
+      color: tokens.card,
       child: Row(
         children: [
           Container(
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: AppColors.deepEmerald,
+              color: tokens.surfaceHigh,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(
+            child: Icon(
               Icons.directions_car_filled_rounded,
-              color: AppColors.softMint,
+              color: primaryAccent,
               size: 22,
             ),
           ),
@@ -1268,13 +907,17 @@ class _ActiveJourneyCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.deepEmerald,
+                    Flexible(
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Plus Jakarta Sans',
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: primaryAccent,
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -1284,16 +927,16 @@ class _ActiveJourneyCard extends StatelessWidget {
                         vertical: 1.5,
                       ),
                       decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
+                        color: tokens.surfaceHigh,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         statusText,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.deepEmerald,
+                          color: primaryAccent,
                         ),
                       ),
                     ),
@@ -1302,11 +945,11 @@ class _ActiveJourneyCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   '$origin → $dest',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Plus Jakarta Sans',
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
-                    color: AppColors.primaryText,
+                    color: tokens.ink,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -1315,9 +958,9 @@ class _ActiveJourneyCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          const Icon(
+          Icon(
             Icons.chevron_right_rounded,
-            color: AppColors.deepEmerald,
+            color: primaryAccent,
             size: 20,
           ),
         ],
@@ -1327,310 +970,3 @@ class _ActiveJourneyCard extends StatelessWidget {
 }
 
 /// Tactile Quick Action Tile with micro-press scale feedback
-class _QuickActionTile extends StatefulWidget {
-  final IconData icon;
-  final String label;
-  final String caption;
-  final VoidCallback onTap;
-
-  const _QuickActionTile({
-    required this.icon,
-    required this.label,
-    required this.caption,
-    required this.onTap,
-  });
-
-  @override
-  State<_QuickActionTile> createState() => _QuickActionTileState();
-}
-
-class _QuickActionTileState extends State<_QuickActionTile> {
-  bool _isPressed = false;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => setState(() => _isPressed = true),
-      onTapUp: (_) => setState(() => _isPressed = false),
-      onTapCancel: () => setState(() => _isPressed = false),
-      child: AnimatedScale(
-        scale: _isPressed ? 0.94 : 1.0,
-        duration: const Duration(milliseconds: 100),
-        child: BentoContainer(
-          onTap: widget.onTap,
-          color: AppColors.white,
-          borderSide: const BorderSide(color: AppColors.border, width: 0.8),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          borderRadius: BorderRadius.circular(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  widget.icon,
-                  size: 18,
-                  color: AppColors.deepEmerald,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                widget.label,
-                style: const TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primaryText,
-                  letterSpacing: -0.2,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 1),
-              Text(
-                widget.caption,
-                style: const TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
-                  fontSize: 10,
-                  color: AppColors.mutedText,
-                  fontWeight: FontWeight.w500,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Corridor Bento Card with Explainable Route Match Score badge
-class _CorridorBentoCard extends StatelessWidget {
-  final String routeName;
-  final String speedLabel;
-  final String driverInfo;
-  final String matchScoreText;
-  final List<String> badges;
-  final List<PillTagVariant> badgeVariants;
-  final List<IconData?> badgeIcons;
-  final String price;
-  final VoidCallback onTap;
-
-  const _CorridorBentoCard({
-    required this.routeName,
-    required this.speedLabel,
-    required this.driverInfo,
-    this.matchScoreText = '94% Corridor Match',
-    required this.badges,
-    required this.badgeVariants,
-    required this.badgeIcons,
-    required this.price,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return BentoContainer(
-      onTap: onTap,
-      color: AppColors.white,
-      borderSide: const BorderSide(color: AppColors.border, width: 0.8),
-      padding: const EdgeInsets.all(18),
-      borderRadius: BorderRadius.circular(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Top Row: Route name + Speed pill
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Text(
-                routeName,
-                style: const TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: AppColors.primaryText,
-                  letterSpacing: -0.3,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: AppColors.softMint.withValues(alpha: 0.5),
-                    width: 0.8,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 5,
-                      height: 5,
-                      decoration: const BoxDecoration(
-                        color: AppColors.deepEmerald,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                    const SizedBox(width: 5),
-                    Text(
-                      speedLabel,
-                      style: const TextStyle(
-                        fontFamily: 'Plus Jakarta Sans',
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.deepEmerald,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 6),
-
-          // Mid Row: Driver info & Match Score
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 4,
-            children: [
-              Text(
-                driverInfo,
-                style: const TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
-                  fontSize: 12,
-                  color: AppColors.mutedText,
-                  fontWeight: FontWeight.w500,
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLight,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  matchScoreText,
-                  style: const TextStyle(
-                    fontFamily: 'Plus Jakarta Sans',
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.deepEmerald,
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 12),
-
-          // Bottom Row: Badges + Price
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: List.generate(badges.length, (i) {
-                  return PillTag(
-                    label: badges[i],
-                    variant: badgeVariants[i],
-                    icon: badgeIcons[i],
-                    fontSize: 11,
-                  );
-                }),
-              ),
-              Text(
-                price,
-                style: const TextStyle(
-                  fontFamily: 'Plus Jakarta Sans',
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w900,
-                  color: AppColors.deepEmerald,
-                  letterSpacing: -0.3,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Pulsating Live Telematics badge with scale animation
-class _PulsatingTelematics extends StatelessWidget {
-  final Animation<double> animation;
-
-  const _PulsatingTelematics({required this.animation});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.primaryLight,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: AppColors.softMint.withValues(alpha: 0.5),
-          width: 0.8,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AnimatedBuilder(
-            animation: animation,
-            builder: (context, _) {
-              return Transform.scale(
-                scale: animation.value,
-                child: Container(
-                  width: 6,
-                  height: 6,
-                  decoration: const BoxDecoration(
-                    color: AppColors.deepEmerald,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              );
-            },
-          ),
-          const SizedBox(width: 5),
-          const Text(
-            'Active Corridors',
-            style: TextStyle(
-              fontFamily: 'Plus Jakarta Sans',
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: AppColors.deepEmerald,
-              letterSpacing: -0.1,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-

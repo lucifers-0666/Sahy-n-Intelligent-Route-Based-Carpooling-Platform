@@ -196,6 +196,7 @@ class MockProfileRepository implements ProfileRepository {
   Future<Map<String, dynamic>> submitDriverApplication({
     required String licenseNumber,
     String? licenseDocUrl,
+    String? licenseExpiryDate,
     String? rcDocUrl,
     String? idDocUrl,
   }) async {
@@ -300,16 +301,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Account Profile'), findsOneWidget);
+        expect(find.text('Profile'), findsOneWidget);
         expect(find.text('Arjun Patel'), findsOneWidget);
-        expect(find.text('+919876543210'), findsWidgets);
-        expect(find.text('arjun@example.com'), findsWidgets);
-        expect(find.text('Phone Verified'), findsOneWidget);
-        expect(find.byIcon(Icons.verified_user_rounded), findsOneWidget);
-        expect(find.text('Trust & Safety Status'), findsOneWidget);
-        expect(find.text('Edit Profile & Preferences'), findsOneWidget);
-        expect(find.text('Safety Center & SOS Contacts'), findsOneWidget);
-        expect(find.text('Log Out'), findsOneWidget);
+        expect(find.text('Phone verified'), findsWidgets);
+        expect(find.text('YOUR ACCOUNT'), findsOneWidget);
+        expect(find.text('PREFERENCES'), findsOneWidget);
+        expect(find.text('Appearance'), findsOneWidget);
+        expect(find.text('SUPPORT & SAFETY'), findsOneWidget);
+        expect(find.text('Sign out'), findsOneWidget);
       },
     );
 
@@ -324,9 +323,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Phone Verified'), findsNothing);
-      expect(find.byIcon(Icons.verified_user_rounded), findsNothing);
-      expect(find.text('Pending'), findsWidgets);
+      expect(find.text('Phone verified'), findsNothing);
+      expect(find.text('Account active'), findsOneWidget);
     });
 
     testWidgets('Renders loading state when auth is loading', (tester) async {
@@ -356,7 +354,7 @@ void main() {
       await tester.pump();
 
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      expect(find.text('Account Profile'), findsOneWidget);
+      expect(find.text('Profile'), findsOneWidget);
     });
 
     testWidgets('Renders error and retry state when user is null', (
@@ -387,11 +385,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Unable to Load Profile'), findsOneWidget);
+      expect(find.text('Sign in to view your profile'), findsOneWidget);
       expect(find.text('Retry Loading'), findsOneWidget);
     });
 
-    testWidgets('Help & Support dialog opens and closes cleanly', (
+    testWidgets('Help & support and Appearance rows render cleanly', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -399,25 +397,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final helpTile = find.text('Help & Support');
-      await tester.ensureVisible(helpTile);
-      await tester.tap(helpTile);
-      await tester.pumpAndSettle();
+      final appearanceTile = find.text('Appearance');
+      await tester.ensureVisible(appearanceTile);
+      expect(appearanceTile, findsOneWidget);
 
-      expect(
-        find.text(
-          'For assistance during your journey, use the Emergency Contacts section to notify your trusted safety circle. Additional customer support channels and route assistance guides will be available in upcoming releases.',
-        ),
-        findsOneWidget,
-      );
-      await tester.tap(find.text('OK'));
-      await tester.pumpAndSettle();
-      expect(
-        find.text(
-          'For assistance during your journey, use the Emergency Contacts section to notify your trusted safety circle. Additional customer support channels and route assistance guides will be available in upcoming releases.',
-        ),
-        findsNothing,
-      );
+      final helpTile = find.text('Help & support');
+      await tester.ensureVisible(helpTile);
+      expect(helpTile, findsOneWidget);
     });
   });
 
@@ -562,7 +548,7 @@ void main() {
           await tester.pumpAndSettle();
 
           expect(tester.takeException(), isNull);
-          expect(find.text('Account Profile'), findsOneWidget);
+          expect(find.text('Profile'), findsOneWidget);
         },
       );
 
@@ -627,7 +613,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(tester.takeException(), isNull);
-        expect(find.text('Account Profile'), findsOneWidget);
+        expect(find.text('Profile'), findsOneWidget);
       },
     );
 

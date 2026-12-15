@@ -276,15 +276,14 @@ class _OtpScreenState extends ConsumerState<OtpScreen>
     return Scaffold(
       backgroundColor: isDark ? AppColors.darkBg : AppColors.canvasLight,
       appBar: AppBar(
+        systemOverlayStyle: isDark
+            ? SystemUiOverlayStyle.light
+            : SystemUiOverlayStyle.dark,
         backgroundColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
         leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back,
-            size: 22,
-            color: textColor,
-          ),
+          icon: Icon(Icons.arrow_back, size: 22, color: textColor),
           onPressed: () => context.pop(),
         ),
         actions: const [
@@ -397,10 +396,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen>
                         child: _canResend
                             ? TextButton.icon(
                                 onPressed: _handleResendCode,
-                                icon: const Icon(
-                                  Icons.refresh,
-                                  size: 16,
-                                ),
+                                icon: const Icon(Icons.refresh, size: 16),
                                 label: Text(l10n.resendCode),
                                 style: TextButton.styleFrom(
                                   foregroundColor: AppColors.brandBright,
@@ -510,7 +506,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen>
                         height: 58,
                         decoration: BoxDecoration(
                           color: isFilled
-                              ? (isDark ? AppColors.mint.withValues(alpha: 0.12) : AppColors.brand.withValues(alpha: 0.06))
+                              ? (isDark
+                                    ? AppColors.mint.withValues(alpha: 0.12)
+                                    : AppColors.brand.withValues(alpha: 0.06))
                               : fieldFill,
                           borderRadius: BorderRadius.circular(14),
                           border: Border.all(
@@ -520,9 +518,9 @@ class _OtpScreenState extends ConsumerState<OtpScreen>
                           boxShadow: isFocused
                               ? [
                                   BoxShadow(
-                                    color: (isDark ? AppColors.mint : brandColor).withValues(
-                                      alpha: 0.25,
-                                    ),
+                                    color:
+                                        (isDark ? AppColors.mint : brandColor)
+                                            .withValues(alpha: 0.25),
                                     blurRadius: 10,
                                     spreadRadius: 1,
                                   ),
@@ -615,11 +613,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen>
                 shape: BoxShape.circle,
                 color: AppColors.brandBright,
               ),
-              child: const Icon(
-                Icons.check,
-                color: Colors.white,
-                size: 22,
-              ),
+              child: const Icon(Icons.check, color: Colors.white, size: 22),
             ),
             const SizedBox(width: 14),
             Text(

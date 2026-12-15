@@ -52,6 +52,13 @@ class MessagesScreen extends ConsumerWidget {
               ),
             ),
 
+            if (state.isLoading) const LinearProgressIndicator(),
+            if (state.errorMessage != null)
+              TextButton.icon(
+                onPressed: notifier.fetchConversations,
+                icon: const Icon(Icons.refresh),
+                label: Text(state.errorMessage!),
+              ),
             // Conversations List or Empty State
             Expanded(
               child: conversations.isEmpty

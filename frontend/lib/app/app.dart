@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sahyan/app/router/app_router.dart';
 import 'package:sahyan/app/theme/app_theme.dart';
 import 'package:sahyan/core/localization/app_locale_provider.dart';
+import 'package:sahyan/core/theme/app_theme_mode_provider.dart';
 import 'package:sahyan/l10n/generated/app_localizations.dart';
 
 class SahyanApp extends ConsumerWidget {
@@ -11,6 +12,7 @@ class SahyanApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final currentLocale = ref.watch(appLocaleProvider);
+    final themeMode = ref.watch(appThemeModeProvider);
 
     return MaterialApp.router(
       title: 'Sahyān',
@@ -30,7 +32,7 @@ class SahyanApp extends ConsumerWidget {
       },
       theme: AppTheme.light(currentLocale),
       darkTheme: AppTheme.dark(currentLocale),
-      themeMode: ThemeMode.system,
+      themeMode: themeMode,
       routerConfig: appRouter,
     );
   }

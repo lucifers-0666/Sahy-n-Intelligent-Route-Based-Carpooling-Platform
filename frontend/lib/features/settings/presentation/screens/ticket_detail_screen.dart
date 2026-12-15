@@ -199,8 +199,9 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
                       crossAxisAlignment:
                           isAdmin ? CrossAxisAlignment.start : CrossAxisAlignment.end,
                       children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
                           children: [
                             Text(
                               isAdmin ? l10n.supportTeamSender : msg.senderName,

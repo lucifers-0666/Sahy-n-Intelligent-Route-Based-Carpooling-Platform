@@ -14,18 +14,30 @@ import '../../domain/transaction_model.dart';
 import '../transaction_provider.dart';
 
 class TransactionHistoryScreen extends ConsumerWidget {
-  const TransactionHistoryScreen({super.key});
+  final bool receivedOnly;
+  const TransactionHistoryScreen({super.key, this.receivedOnly = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(transactionLedgerProvider);
-    final notifier = ref.read(transactionLedgerProvider.notifier);
+    final state = ref.watch(
+      receivedOnly
+          ? receivedTransactionLedgerProvider
+          : transactionLedgerProvider,
+    );
+    final notifier = ref.read(
+      (receivedOnly
+              ? receivedTransactionLedgerProvider
+              : transactionLedgerProvider)
+          .notifier,
+    );
     final l10n = context.l10n;
 
     return Scaffold(
       backgroundColor: AppColors.warmBackground,
       appBar: SahyanAppBar(
-        title: l10n.transactionHistoryTitle,
+        title: receivedOnly
+            ? 'Driver contributions'
+            : l10n.transactionHistoryTitle,
         subtitle: l10n.escrowLedgerSubtitle,
         showBackButton: true,
       ),
@@ -68,7 +80,7 @@ class TransactionHistoryScreen extends ConsumerWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          l10n.totalContributionsLabel,
+                          'RECORDED CONTRIBUTIONS',
                           style: AppTypography.caption.copyWith(
                             color: AppColors.softForest,
                             fontWeight: FontWeight.w700,
@@ -96,7 +108,7 @@ class TransactionHistoryScreen extends ConsumerWidget {
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                '${l10n.heldInEscrowLabel}: ₹${state.escrowHeld.toStringAsFixed(0)} · ${l10n.escrowExplanationShort}',
+                                'Held in recorded escrow: ₹${state.escrowHeld.toStringAsFixed(0)}. Includes sandbox records; this is not proof of a bank payout.',
                                 style: AppTypography.caption.copyWith(
                                   color: Colors.white.withValues(alpha: 0.9),
                                   fontSize: 11,

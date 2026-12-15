@@ -10,7 +10,6 @@ import '../../../../core/widgets/sahyan_app_bar.dart';
 import '../../../../core/widgets/sahyan_avatar.dart';
 import '../../../../core/widgets/sahyan_button.dart';
 import '../../../../core/widgets/sahyan_card.dart';
-import '../../../../shared/models/location_model.dart';
 import '../../domain/booking_model.dart';
 import '../bookings_provider.dart';
 
@@ -26,6 +25,7 @@ class CancelBookingScreen extends ConsumerStatefulWidget {
 
 class _CancelBookingScreenState extends ConsumerState<CancelBookingScreen> {
   late BookingModel _booking;
+  bool _hasBooking = false;
   String _selectedReason = 'Change of travel plans';
   final _noteController = TextEditingController();
   bool _isCancelling = false;
@@ -41,29 +41,9 @@ class _CancelBookingScreenState extends ConsumerState<CancelBookingScreen> {
   @override
   void initState() {
     super.initState();
-    _booking =
-        widget.initialBooking ??
-        ref.read(selectedBookingProvider) ??
-        BookingModel(
-          id: 'BOOK-DEMO-01',
-          rideId: 'RIDE-DEMO',
-          passengerId: 'USER-01',
-          requestedSeats: 1,
-          contributionPerSeat: 350,
-          totalContribution: 350,
-          status: BookingStatus.pending,
-          pickup: LocationModel.fromCoordinates(
-            name: 'Ahmedabad Highway Junction',
-            latitude: 23.0225,
-            longitude: 72.5714,
-          ),
-          drop: LocationModel.fromCoordinates(
-            name: 'Rajkot Central Toll',
-            latitude: 22.3039,
-            longitude: 70.8022,
-          ),
-          createdAt: DateTime.now(),
-        );
+    final selected = widget.initialBooking ?? ref.read(selectedBookingProvider);
+    _hasBooking = selected != null && selected.id.isNotEmpty;
+    if (selected != null) _booking = selected;
   }
 
   @override
@@ -112,6 +92,8 @@ class _CancelBookingScreenState extends ConsumerState<CancelBookingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_hasBooking) { return const Scaffold(appBar: SahyanAppBar(title: 'Booking'),
+      body: Center(child: Padding(padding: EdgeInsets.all(24), child: Text('Open an existing booking to continue.')))); }
     final ride = _booking.ride;
     final driverName = ride?.driverName ?? 'Driver Host';
     final vehicle = ride?.vehicle;

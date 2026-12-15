@@ -59,13 +59,12 @@
   "roleDriver": "Driver",
   "roleBoth": "Both",
   "driverVerificationNote": "Note: Drivers will need driver licence and vehicle verification before offering rides.",
-  "emailWhyWeAsk": "Why we ask: for monthly trip statements and tax receipts.",
-  "passwordWhyWeAsk": "Why we ask: sign in without waiting for SMS on other devices.",
+  "emailWhyWeAsk": "For account access and journey updates.",
+  "passwordWhyWeAsk": "Use your password to sign in on any device.",
   "logoutPromptTitle": "Log out of Sahyān?",
   "logoutPromptMessage": "You will need to verify your phone number to sign back in on this device.",
   "keepLoggedIn": "Keep Logged In",
   "logOutAction": "Log Out",
-
   "settingsTitle": "Settings",
   "accountSectionHeader": "ACCOUNT",
   "carpoolMember": "Carpool Member",
@@ -110,7 +109,6 @@
   "systemStatesSubtitle": "Test offline mode, refunds, and edge scenarios",
   "signOut": "Sign Out",
   "deleteAccountDpdp": "Delete Account & Erase Personal Data (DPDP Act)",
-
   "takeRide": "Take a Ride",
   "offerRide": "Offer a Ride",
   "whereHeading": "Where are you heading?",
@@ -128,7 +126,6 @@
   "destinationLabel": "DESTINATION",
   "pickupHint": "Search city, area or landmark",
   "destinationHint": "Where do you want to go?",
-
   "myJourneys": "My Journeys",
   "tabActive": "Active",
   "tabPending": "Pending",
@@ -154,13 +151,11 @@
   "cancelRequestConfirmMessage": "Are you sure you want to cancel this booking request? The driver will be notified.",
   "keep": "Keep",
   "bookingRequestCancelled": "Booking request cancelled",
-
   "navHome": "Home",
   "navRides": "Rides",
   "navOfferRide": "Offer Ride",
   "navBookings": "Bookings",
   "navProfile": "Profile",
-
   "offerRideStep1Title": "Route Details",
   "offerRideStep2Title": "Timing & Pricing",
   "offerRideStep3Title": "Vehicle & Preferences",
@@ -171,7 +166,6 @@
   "addStopover": "Add Stopover",
   "departureTime": "Departure Time",
   "selectVehicle": "Select Vehicle",
-
   "rideDetailsTitle": "Ride Details",
   "rideOverview": "Ride Overview",
   "driver": "Driver",
@@ -184,7 +178,6 @@
   "retry": "Retry",
   "itinerary": "Itinerary",
   "coTravelers": "Co-travelers",
-
   "continueButton": "Continue",
   "cancel": "Cancel",
   "save": "Save",
@@ -195,7 +188,6 @@
   "delete": "Delete",
   "loading": "Loading...",
   "languageChangedSuccess": "Language changed to English",
-
   "seatsRequested": "{count, plural, =1{1 seat requested} other{{count} seats requested}}",
   "@seatsRequested": {
     "placeholders": {
@@ -255,7 +247,6 @@
       }
     }
   },
-
   "findRideAlongRoute": "Find a ride along your route.",
   "p2pCorridor": "P2P Corridor",
   "goodMorning": "Good morning",
@@ -287,13 +278,11 @@
   "becomeHost": "Become a Host",
   "myBookings": "My Bookings",
   "safetyCenter": "Safety Center",
-
   "errorNetwork": "Network error. Please check your connection.",
   "errorUnauthorized": "Session expired. Please sign in again.",
   "errorServerError": "Server error. Please try again later.",
   "errorNotFound": "Requested resource was not found.",
   "errorUnknown": "Something went wrong. Please try again.",
-
   "tripPaymentEscrow": "Trip Payment & Escrow",
   "sandboxSimulationCheckout": "Sandbox Simulation Checkout",
   "simulatedEscrowSandbox": "Simulated Escrow Sandbox",
@@ -318,7 +307,6 @@
   "reportNoShow": "Report No-Show",
   "noShowRecorded": "No-show recorded and submitted for verification",
   "refundRequested": "Refund Requested",
-
   "transactionHistoryTitle": "Transaction History",
   "escrowLedgerSubtitle": "Contribution & Escrow Ledger",
   "totalContributionsLabel": "TOTAL FUEL CONTRIBUTIONS",
@@ -382,5 +370,16 @@
   "supportTeamSender": "Sahyān Support Specialist",
   "replyMessageHint": "Type your message to support...",
   "ticketClosedNotice": "This support ticket is closed. For new inquiries, please create a new ticket.",
-  "retryAction": "Retry"
+  "retryAction": "Retry",
+  "findRide": "Find a ride",
+  "fromLabel": "From",
+  "toLabel": "To",
+  "sharedJourneyMessage": "Same route. Shared costs.",
+  "popularRoutesTitle": "Popular routes",
+  "routeShortcutHint": "Route shortcut · search for availability",
+  "pickupSearchHint": "Pickup city or address",
+  "destinationSearchHint": "Where to?",
+  "shareSeatsTitle": "Share seats, split travel costs.",
+  "shareSeatsDescription": "Verify your details to offer a ride.",
+  "illustrativeRoute": "Illustrative route"
 }

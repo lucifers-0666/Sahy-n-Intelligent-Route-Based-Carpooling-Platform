@@ -77,10 +77,11 @@ void main() {
       expect(deserialized.isPaid, isFalse);
     });
 
-    testWidgets('T3: PaymentCheckoutScreen renders breakdown and escrow banner',
+    testWidgets('T3: PaymentCheckoutScreen renders breakdown and sandbox notice',
         (tester) async {
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [checkoutQuoteProvider(testBooking.id).overrideWith((ref) async => {'baseFare': 600, 'platformFee': 24, 'tollSplit': 0, 'total': 624})],
           child: MaterialApp(
             home: PaymentCheckoutScreen(booking: testBooking),
           ),
@@ -88,14 +89,14 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 100));
 
-      // Escrow assurance
-      expect(find.text('Sahyān Escrow Protection'), findsOneWidget);
+      // Explicit sandbox status
+      expect(find.text('Sandbox payment demonstration'), findsOneWidget);
 
-      // Fare Breakdown (Base: 600, Platform: 20, Toll: 40 -> Total: 660)
+      // Display the server quote, including its actual zero toll.
       expect(find.text('₹600'), findsOneWidget);
-      expect(find.text('₹20'), findsOneWidget);
-      expect(find.text('₹40'), findsOneWidget);
-      expect(find.text('₹660'), findsOneWidget);
+      expect(find.text('₹24'), findsOneWidget);
+      expect(find.text('₹0'), findsOneWidget);
+      expect(find.text('₹624'), findsOneWidget);
 
       // Payment options
       expect(find.text('UPI Instant (GPay / PhonePe / Paytm)'), findsOneWidget);

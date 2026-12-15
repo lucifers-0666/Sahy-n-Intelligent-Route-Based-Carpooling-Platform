@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 280" fill="none">
+  <rect width="360" height="280" rx="28" fill="#E1F0E8"/>
+  <circle cx="256" cy="110" r="68" fill="#CBE7D8"/>
+
+  <!-- Two converging route corridors -->
+  <path d="M62 56 C76 122 134 136 176 144" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round"/>
+  <path d="M294 52 C276 118 220 136 176 144" stroke="#FFFFFF" stroke-width="26" stroke-linecap="round"/>
+  <path d="M176 144 C172 184 126 212 72 232" stroke="#FFFFFF" stroke-width="28" stroke-linecap="round"/>
+
+  <!-- Emerald route lines -->
+  <path d="M62 56 C76 122 134 136 176 144" stroke="#6EB89E" stroke-width="10" stroke-linecap="round"/>
+  <path d="M294 52 C276 118 220 136 176 144" stroke="#0B5D4B" stroke-width="10" stroke-linecap="round"/>
+  <path d="M176 144 C172 184 126 212 72 232" stroke="#0B5D4B" stroke-width="12" stroke-linecap="round"/>
+
+  <!-- Origin Pin A (Left) -->
+  <g transform="translate(46, 22)">
+    <path d="M16 0 C7.2 0 0 7.2 0 16 C0 27 16 40 16 40 C16 40 32 27 32 16 C32 7.2 24.8 0 16 0 Z" fill="#0F7A5F"/>
+    <circle cx="16" cy="15" r="6" fill="#FFFFFF"/>
+  </g>
+
+  <!-- Origin Pin B (Right) -->
+  <g transform="translate(278, 18)">
+    <path d="M16 0 C7.2 0 0 7.2 0 16 C0 27 16 40 16 40 C16 40 32 27 32 16 C32 7.2 24.8 0 16 0 Z" fill="#0B5D4B"/>
+    <circle cx="16" cy="15" r="6" fill="#A7E8D2"/>
+  </g>
+
+  <!-- Destination Pin (Bottom) -->
+  <g transform="translate(56, 194)">
+    <path d="M16 0 C7.2 0 0 7.2 0 16 C0 27 16 40 16 40 C16 40 32 27 32 16 C32 7.2 24.8 0 16 0 Z" fill="#F5A524"/>
+    <circle cx="16" cy="15" r="6" fill="#12352E"/>
+  </g>
+
+  <!-- Top-down editorial car at route merge -->
+  <g transform="translate(150, 122) rotate(36)">
+    <rect x="0" y="0" width="54" height="28" rx="10" fill="#12352E"/>
+    <rect x="12" y="4" width="24" height="20" rx="5" fill="#A7E8D2"/>
+    <circle cx="48" cy="7" r="2.5" fill="#F5A524"/>
+    <circle cx="48" cy="21" r="2.5" fill="#F5A524"/>
+  </g>
+</svg>

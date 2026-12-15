@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:sahyan/app/theme/app_theme.dart';
 import 'package:sahyan/core/localization/l10n_extension.dart';
 import 'package:sahyan/shared/models/location_model.dart';
 
@@ -33,6 +34,7 @@ class JourneyLocationCard extends StatefulWidget {
   final bool isPickupReadOnly;
   final bool isDestinationReadOnly;
   final bool isGpsLoading;
+  final bool compact;
   final String? pickupLabel;
   final String? destinationLabel;
   final String? pickupPrefix;
@@ -68,6 +70,7 @@ class JourneyLocationCard extends StatefulWidget {
     this.isPickupReadOnly = false,
     this.isDestinationReadOnly = false,
     this.isGpsLoading = false,
+    this.compact = false,
     this.pickupLabel,
     this.destinationLabel,
     this.pickupPrefix,
@@ -122,8 +125,9 @@ class _JourneyLocationCardState extends State<JourneyLocationCard> {
       widget.destinationController.addListener(_handleTextUpdate);
     }
     if (oldWidget.pickupFocusNode != widget.pickupFocusNode) {
-      (oldWidget.pickupFocusNode ?? _internalPickupFocusNode)
-          ?.removeListener(_handleFocusUpdate);
+      (oldWidget.pickupFocusNode ?? _internalPickupFocusNode)?.removeListener(
+        _handleFocusUpdate,
+      );
       _effectivePickupFocusNode.addListener(_handleFocusUpdate);
     }
     if (oldWidget.destinationFocusNode != widget.destinationFocusNode) {
@@ -162,6 +166,7 @@ class _JourneyLocationCardState extends State<JourneyLocationCard> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.compact) return _buildCompact();
     final hasPickupText = widget.pickupController.text.trim().isNotEmpty;
     final hasDestText = widget.destinationController.text.trim().isNotEmpty;
     final isPickupFocused = _effectivePickupFocusNode.hasFocus;
@@ -225,8 +230,7 @@ class _JourneyLocationCardState extends State<JourneyLocationCard> {
                   color: widget.emeraldColor,
                   onTap: widget.onSelectPickupOnMap!,
                 ),
-              if (widget.onUseCurrentLocation != null)
-                _buildGpsActionButton(),
+              if (widget.onUseCurrentLocation != null) _buildGpsActionButton(),
             ],
           ),
 
@@ -307,7 +311,10 @@ class _JourneyLocationCardState extends State<JourneyLocationCard> {
                   ),
                 ),
                 style: TextButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 4,
+                  ),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
@@ -316,6 +323,127 @@ class _JourneyLocationCardState extends State<JourneyLocationCard> {
           ],
         ],
       ),
+    );
+  }
+
+  Widget _buildCompact() {
+    Widget field({required bool pickup}) {
+      final controller = pickup
+          ? widget.pickupController
+          : widget.destinationController;
+      final mapAction = pickup
+          ? widget.onSelectPickupOnMap
+          : widget.onSelectDestinationOnMap;
+      return Row(
+        children: [
+          Icon(
+            pickup ? Icons.radio_button_checked : Icons.location_on_outlined,
+            size: 20,
+            color: widget.emeraldColor,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  (pickup ? widget.pickupLabel : widget.destinationLabel) ??
+                      (pickup
+                          ? context.l10n.pickupLabel
+                          : context.l10n.destinationLabel),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: Color(0xFF6B7F78),
+                  ),
+                ),
+                TextField(
+                  controller: controller,
+                  focusNode: pickup
+                      ? _effectivePickupFocusNode
+                      : _effectiveDestFocusNode,
+                  readOnly: pickup
+                      ? widget.isPickupReadOnly
+                      : widget.isDestinationReadOnly,
+                  onTap: pickup ? widget.onTapPickup : widget.onTapDestination,
+                  onChanged: pickup
+                      ? widget.onPickupChanged
+                      : widget.onDestinationChanged,
+                  textAlignVertical: TextAlignVertical.center,
+                  cursorColor: widget.emeraldColor,
+                  cursorHeight: 18,
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  decoration: InputDecoration(
+                    hintText: pickup
+                        ? widget.pickupHint
+                        : widget.destinationHint,
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 12),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (pickup && widget.onUseCurrentLocation != null)
+            IconButton(
+              tooltip: 'Use current GPS location',
+              onPressed: widget.isGpsLoading
+                  ? null
+                  : widget.onUseCurrentLocation,
+              icon: widget.isGpsLoading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location_rounded, size: 20),
+            ),
+          if (!pickup)
+            IconButton(
+              tooltip: 'Swap pickup and destination',
+              onPressed: _handleSwapTap,
+              icon: const Icon(Icons.swap_vert_rounded, size: 22),
+            ),
+          PopupMenuButton<String>(
+            tooltip: pickup ? 'Pickup options' : 'Destination options',
+            icon: const Icon(Icons.more_horiz, size: 20),
+            onSelected: (action) {
+              if (action == 'map') {
+                mapAction?.call();
+              }
+              if (action == 'clear') {
+                controller.clear();
+                (pickup ? widget.onPickupClear : widget.onDestinationClear)
+                    ?.call();
+                (pickup ? widget.onPickupChanged : widget.onDestinationChanged)
+                    ?.call('');
+              }
+            },
+            itemBuilder: (_) => [
+              if (mapAction != null)
+                const PopupMenuItem(value: 'map', child: Text('Select on map')),
+              const PopupMenuItem(
+                value: 'clear',
+                child: Text('Clear location'),
+              ),
+            ],
+          ),
+        ],
+      );
+    }
+
+    return Column(
+      children: [
+        field(pickup: true),
+        Divider(color: widget.borderColor, height: 16),
+        field(pickup: false),
+      ],
     );
   }
 
@@ -341,10 +469,7 @@ class _JourneyLocationCardState extends State<JourneyLocationCard> {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         // Left Node (Origin Dot / Destination Pin)
-        SizedBox(
-          width: 32,
-          child: Center(child: nodeWidget),
-        ),
+        SizedBox(width: 32, child: Center(child: nodeWidget)),
         const SizedBox(width: 10),
 
         // Center Content: Label + Borderless TextField (NO NESTED DOUBLE BORDER)
@@ -418,11 +543,11 @@ class _JourneyLocationCardState extends State<JourneyLocationCard> {
                   cursorWidth: 2.0,
                   cursorHeight: 18.0,
                   maxLines: 1,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: 'Plus Jakarta Sans',
                     fontSize: 15,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF14241C),
+                    color: context.sahyanTokens.ink,
                     height: 1.25,
                   ),
                   decoration: InputDecoration(
@@ -434,11 +559,11 @@ class _JourneyLocationCardState extends State<JourneyLocationCard> {
                     focusedBorder: InputBorder.none,
                     contentPadding: const EdgeInsets.symmetric(vertical: 4),
                     hintText: hint,
-                    hintStyle: const TextStyle(
+                    hintStyle: TextStyle(
                       fontFamily: 'Plus Jakarta Sans',
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
-                      color: Color(0xFF8A9A90),
+                      color: context.sahyanTokens.muted,
                       height: 1.25,
                     ),
                   ),
@@ -450,10 +575,7 @@ class _JourneyLocationCardState extends State<JourneyLocationCard> {
         const SizedBox(width: 6),
 
         // Right Contextual Action Icons
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: actions,
-        ),
+        Row(mainAxisSize: MainAxisSize.min, children: actions),
       ],
     );
   }
@@ -552,7 +674,7 @@ class _JourneyLocationCardState extends State<JourneyLocationCard> {
           width: 32,
           height: 32,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.sahyanTokens.card,
             shape: BoxShape.circle,
             border: Border.all(color: widget.borderColor, width: 0.8),
             boxShadow: [
@@ -798,7 +920,6 @@ class _TransitDashedLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _TransitDashedLinePainter oldDelegate) {
-    return oldDelegate.color != color ||
-        oldDelegate.strokeWidth != strokeWidth;
+    return oldDelegate.color != color || oldDelegate.strokeWidth != strokeWidth;
   }
 }

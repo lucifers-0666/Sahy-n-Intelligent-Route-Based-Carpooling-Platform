@@ -52,13 +52,14 @@ class BookingModel extends Equatable {
     this.updatedAt,
   });
 
-  String get securityPin {
-    if (pin != null && pin!.isNotEmpty) return pin!;
-    if (id.isNotEmpty) {
-      return (id.hashCode.abs() % 9000 + 1000).toString();
-    }
-    return '4821';
-  }
+  // Boarding credentials must come from the server; never derive them locally.
+  String get securityPin => pin?.trim() ?? '';
+
+  bool get hasBoardingPin =>
+      isAccepted &&
+      isPaid &&
+      !boardingPinLocked &&
+      RegExp(r'^\d{4}$').hasMatch(securityPin);
 
   bool get isPending => status == BookingStatus.pending;
   bool get isCancelled => status == BookingStatus.cancelled;
@@ -102,12 +103,14 @@ class BookingModel extends Equatable {
     String resolvedRideId = '';
     RideModel? resolvedRide;
     if (json['ride'] is Map) {
-      resolvedRide = RideModel.fromJson(Map<String, dynamic>.from(json['ride'] as Map));
+      resolvedRide = RideModel.fromJson(
+        Map<String, dynamic>.from(json['ride'] as Map),
+      );
       resolvedRideId = resolvedRide.id.isNotEmpty
           ? resolvedRide.id
           : ((json['ride'] as Map)['_id']?.toString() ??
-              (json['ride'] as Map)['id']?.toString() ??
-              '');
+                (json['ride'] as Map)['id']?.toString() ??
+                '');
     } else if (json['ride'] is String) {
       resolvedRideId = json['ride'] as String;
     }
@@ -233,11 +236,12 @@ class BookingModel extends Equatable {
       passengerNote: json['passengerNote']?.toString() ?? '',
       pickup: resolvedPickup,
       drop: resolvedDrop,
-      pin: (json['boardingPin'] ??
-              json['pin'] ??
-              json['securityPin'] ??
-              json['pickupPin'])
-          ?.toString(),
+      pin:
+          (json['boardingPin'] ??
+                  json['pin'] ??
+                  json['securityPin'] ??
+                  json['pickupPin'])
+              ?.toString(),
       createdAt:
           DateTime.tryParse(
             json['createdAt']?.toString() ??

@@ -758,14 +758,14 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('Better journeys start together.'), findsOneWidget);
+        expect(find.text('Good company. Better journeys.'), findsOneWidget);
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
-        expect(find.text('Find rides that fit your route.'), findsOneWidget);
+        expect(find.text('Your route. Your ride.'), findsOneWidget);
 
         await tester.tap(find.text('Continue'));
         await tester.pumpAndSettle();
-        expect(find.text('A more connected way to travel.'), findsOneWidget);
+        expect(find.text('Travel with confidence.'), findsOneWidget);
 
         await tester.tap(find.text('Get started'));
         await tester.pump();
@@ -784,7 +784,7 @@ void main() {
 
       await tester.tap(find.text('Skip'));
       expect(finished, isTrue);
-      expect(find.text('Better journeys start together.'), findsOneWidget);
+      expect(find.text('Good company. Better journeys.'), findsOneWidget);
     });
 
     testWidgets('Finger swiping horizontally transitions through pages', (
@@ -795,17 +795,17 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Better journeys start together.'), findsOneWidget);
+      expect(find.text('Good company. Better journeys.'), findsOneWidget);
 
       // Swipe left from anywhere on the screen
       await tester.drag(find.byType(PageView), const Offset(-450, 0));
       await tester.pumpAndSettle();
-      expect(find.text('Find rides that fit your route.'), findsOneWidget);
+      expect(find.text('Your route. Your ride.'), findsOneWidget);
 
       // Swipe left again
       await tester.drag(find.byType(PageView), const Offset(-450, 0));
       await tester.pumpAndSettle();
-      expect(find.text('A more connected way to travel.'), findsOneWidget);
+      expect(find.text('Travel with confidence.'), findsOneWidget);
     });
 
     testWidgets(
@@ -828,19 +828,19 @@ void main() {
 
           // Check page 1
           expect(tester.takeException(), isNull);
-          expect(find.text('Better journeys start together.'), findsOneWidget);
+          expect(find.text('Good company. Better journeys.'), findsOneWidget);
 
           // Check page 2
           await tester.tap(find.text('Continue'));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          expect(find.text('Find rides that fit your route.'), findsOneWidget);
+          expect(find.text('Your route. Your ride.'), findsOneWidget);
 
           // Check page 3
           await tester.tap(find.text('Continue'));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          expect(find.text('A more connected way to travel.'), findsOneWidget);
+          expect(find.text('Travel with confidence.'), findsOneWidget);
           expect(find.text('Get started'), findsOneWidget);
         }
       },

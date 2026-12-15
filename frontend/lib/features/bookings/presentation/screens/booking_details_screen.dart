@@ -13,7 +13,6 @@ import '../../../../core/widgets/sahyan_button.dart';
 import '../../../../core/widgets/sahyan_card.dart';
 import '../../../../core/widgets/sahyan_status_badge.dart';
 import '../../../../core/widgets/vehicles/vehicle_icon.dart';
-import '../../../../shared/models/location_model.dart';
 import '../../../../shared/models/ride_model.dart';
 import '../../domain/booking_model.dart';
 import '../bookings_provider.dart';
@@ -32,40 +31,22 @@ class BookingDetailsScreen extends ConsumerStatefulWidget {
 class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
   late BookingModel _booking;
   bool _isCancelling = false;
+  bool _refreshFailed = false;
+  bool _hasBooking = false;
 
   @override
   void initState() {
     super.initState();
-    _booking =
-        widget.initialBooking ??
-        ref.read(selectedBookingProvider) ??
-        BookingModel(
-          id: '',
-          rideId: '',
-          passengerId: '',
-          requestedSeats: 1,
-          contributionPerSeat: 0,
-          totalContribution: 0,
-          status: BookingStatus.pending,
-          pickup: LocationModel.fromCoordinates(
-            name: 'Origin',
-            latitude: 0,
-            longitude: 0,
-          ),
-          drop: LocationModel.fromCoordinates(
-            name: 'Destination',
-            latitude: 0,
-            longitude: 0,
-          ),
-          createdAt: DateTime.now(),
-        );
+    final selected = widget.initialBooking ?? ref.read(selectedBookingProvider);
+    _hasBooking = selected != null;
+    if (selected != null) _booking = selected;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshBooking();
     });
   }
 
   Future<void> _refreshBooking() async {
-    if (_booking.id.isEmpty) return;
+    if (!_hasBooking || _booking.id.isEmpty) return;
     try {
       final fresh = await ref
           .read(bookingsNotifierProvider.notifier)
@@ -73,11 +54,12 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
       if (mounted) {
         setState(() {
           _booking = fresh;
+          _refreshFailed = false;
         });
         ref.read(selectedBookingProvider.notifier).state = fresh;
       }
     } catch (_) {
-      // Keep existing data on transient offline error
+      if (mounted) setState(() => _refreshFailed = true);
     }
   }
 
@@ -205,6 +187,19 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!_hasBooking || _booking.id.isEmpty) {
+      return const Scaffold(
+        appBar: SahyanAppBar(title: 'Booking details'),
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'Select a booking from My bookings to view its details.',
+            ),
+          ),
+        ),
+      );
+    }
     final dateFormat = DateFormat('d MMM yyyy, h:mm a');
     final formattedRequestDate = dateFormat.format(_booking.createdAt);
     final ride = _booking.ride;
@@ -231,9 +226,17 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (_refreshFailed)
+                  TextButton.icon(
+                    onPressed: _refreshBooking,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text(
+                      'Showing saved details. Refresh to check the latest status.',
+                    ),
+                  ),
                 // Status Card
                 SahyanCard(
-                  padding: AppSpacing.paddingCardLarge,
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -297,7 +300,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
 
                 // Route & Schedule Card
                 SahyanCard(
-                  padding: AppSpacing.paddingCardLarge,
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -419,7 +422,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
                 // Driver & Vehicle Card (if ride populated)
                 if (ride != null) ...[
                   SahyanCard(
-                    padding: AppSpacing.paddingCardLarge,
+                    padding: const EdgeInsets.all(AppSpacing.md),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -494,7 +497,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
 
                 // Seats & Contribution Card
                 SahyanCard(
-                  padding: AppSpacing.paddingCardLarge,
+                  padding: const EdgeInsets.all(AppSpacing.md),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -574,7 +577,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
                 if (_booking.passengerNote.isNotEmpty) ...[
                   const SizedBox(height: AppSpacing.base),
                   SahyanCard(
-                    padding: AppSpacing.paddingCardLarge,
+                    padding: const EdgeInsets.all(AppSpacing.md),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -607,8 +610,7 @@ class _BookingDetailsScreenState extends ConsumerState<BookingDetailsScreen> {
                 if (_booking.isAccepted) ...[
                   if (!_booking.isPaid) ...[
                     SahyanButton(
-                      text:
-                          'Pay ₹${(_booking.totalContribution + 60).toStringAsFixed(0)} (Escrow Sandbox)',
+                      text: 'Review payment (sandbox)',
                       icon: Icons.lock_outline_rounded,
                       onPressed: () {
                         context.push('/payment-checkout', extra: _booking);

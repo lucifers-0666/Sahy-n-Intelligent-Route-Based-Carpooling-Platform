@@ -82,7 +82,7 @@ void main() {
         },
       };
       final rideMissing = RideModel.fromJson(jsonWithMissing);
-      expect(rideMissing.driverRating, 4.8);
+      expect(rideMissing.driverRating, 0);
     });
 
     test('RideSearchResult.fromJson safely parses backend search candidate response', () {

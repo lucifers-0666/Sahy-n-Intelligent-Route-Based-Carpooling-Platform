@@ -4,21 +4,7 @@ import '../../domain/saved_place_model.dart';
 export '../../domain/saved_place_model.dart';
 
 class SavedPlacesNotifier extends StateNotifier<List<SavedPlace>> {
-  SavedPlacesNotifier()
-    : super([
-        const SavedPlace(
-          id: 'place-1',
-          label: 'Home',
-          address: 'Navrangpura, Ahmedabad, Gujarat',
-          landmark: 'Near Commerce Six Roads',
-        ),
-        const SavedPlace(
-          id: 'place-2',
-          label: 'Work',
-          address: 'GIFT City Tower 1, Gandhinagar, Gujarat',
-          landmark: 'Tech Zone Block 12',
-        ),
-      ]);
+  SavedPlacesNotifier() : super([]);
 
   void addPlace({
     required String label,

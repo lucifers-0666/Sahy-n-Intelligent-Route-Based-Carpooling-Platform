@@ -241,8 +241,10 @@ class SupportTicketsScreen extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 6,
               children: [
                 Text(
                   ticket.ticketNumber,
@@ -273,14 +275,17 @@ class SupportTicketsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: AppSpacing.sm),
             const Divider(color: AppColors.border, height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 6,
               children: [
                 Text(
                   dateFormat.format(ticket.updatedAt),
                   style: AppTypography.caption.copyWith(fontSize: 10),
                 ),
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
                       '${ticket.messages.length} ${l10n.messagesCountSuffix}',

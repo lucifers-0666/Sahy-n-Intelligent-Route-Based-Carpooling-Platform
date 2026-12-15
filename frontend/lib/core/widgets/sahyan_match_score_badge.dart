@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../app/theme/app_colors.dart';
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/app_typography.dart';
 import '../../app/theme/app_radii.dart';
 import '../../app/theme/app_spacing.dart';
@@ -20,29 +20,38 @@ class SahyanMatchScoreBadge extends StatelessWidget {
     this.isCompact = false,
   });
 
-  Color get _badgeColor {
-    if (score >= 85) return AppColors.primary;
-    if (score >= 70) return AppColors.mutedSage;
-    return AppColors.mutedBrass;
+  Color _badgeColor(BuildContext context, bool isDark) {
+    if (score >= 85) {
+      return isDark ? AppColors.softMint : AppColors.primary;
+    }
+    if (score >= 70) {
+      return isDark ? AppColors.darkMuted : AppColors.mutedSage;
+    }
+    return isDark ? const Color(0xFFE0B46E) : AppColors.mutedBrass;
   }
 
-  Color get _containerColor {
-    if (score >= 85) return AppColors.softForest;
-    if (score >= 70) return AppColors.surfaceContainer;
-    return AppColors.softBrass;
+  Color _containerColor(BuildContext context, bool isDark) {
+    final tokens = context.sahyanTokens;
+    if (score >= 85) {
+      return isDark ? tokens.surfaceHigh : AppColors.softForest;
+    }
+    if (score >= 70) return tokens.surfaceHigh;
+    return isDark ? const Color(0xFF2D2518) : AppColors.softBrass;
   }
 
   @override
   Widget build(BuildContext context) {
+    final isDark = context.isDark;
+    final badgeColor = _badgeColor(context, isDark);
     final badgeWidget = Container(
       padding: EdgeInsets.symmetric(
         horizontal: isCompact ? AppSpacing.xs + 2 : AppSpacing.sm,
         vertical: isCompact ? 3 : AppSpacing.xs,
       ),
       decoration: BoxDecoration(
-        color: _containerColor,
+        color: _containerColor(context, isDark),
         borderRadius: BorderRadius.circular(AppRadii.full),
-        border: Border.all(color: _badgeColor.withValues(alpha: 0.3), width: 1),
+        border: Border.all(color: badgeColor.withValues(alpha: 0.35), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -50,13 +59,13 @@ class SahyanMatchScoreBadge extends StatelessWidget {
           Icon(
             Icons.route_rounded,
             size: isCompact ? 12 : 14,
-            color: _badgeColor,
+            color: badgeColor,
           ),
           const SizedBox(width: 4),
           Text(
             '$score% Match',
             style: AppTypography.caption.copyWith(
-              color: _badgeColor,
+              color: badgeColor,
               fontWeight: FontWeight.w700,
               fontSize: isCompact ? 11 : 12,
             ),
@@ -77,85 +86,132 @@ class SahyanMatchScoreBadge extends StatelessWidget {
 }
 
 /// Detailed visualization card explaining WHY the ride received its score.
-class SahyanMatchScoreBreakdownCard extends StatelessWidget {
+class SahyanMatchScoreBreakdownCard extends StatefulWidget {
   final RouteMatchDetails matchDetails;
   final bool isExpandable;
+  final String? title;
 
   const SahyanMatchScoreBreakdownCard({
     super.key,
     required this.matchDetails,
     this.isExpandable = false,
+    this.title,
   });
+
+  /// Formats minute differences cleanly (e.g., 836 min -> 13h 56m).
+  static String formatTimeDifference(int rawMinutes) {
+    final absMin = rawMinutes.abs();
+    if (absMin < 60) return '$absMin min';
+    final hours = absMin ~/ 60;
+    final mins = absMin % 60;
+    return mins == 0 ? '${hours}h' : '${hours}h ${mins}m';
+  }
+
+  @override
+  State<SahyanMatchScoreBreakdownCard> createState() =>
+      _SahyanMatchScoreBreakdownCardState();
+}
+
+class _SahyanMatchScoreBreakdownCardState
+    extends State<SahyanMatchScoreBreakdownCard> {
+  late bool _expanded;
+
+  @override
+  void initState() {
+    super.initState();
+    _expanded = !widget.isExpandable;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final score = matchDetails.score;
-    final metrics = matchDetails.metrics;
-    final factors = matchDetails.factors;
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final score = widget.matchDetails.score;
+    final metrics = widget.matchDetails.metrics;
+    final factors = widget.matchDetails.factors;
+    final accentColor = isDark ? tokens.mint : tokens.brand;
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        color: AppColors.white,
-        borderRadius: BorderRadius.circular(AppRadii.card),
-        border: Border.all(color: AppColors.border),
+    final header = InkWell(
+      onTap: widget.isExpandable
+          ? () => setState(() => _expanded = !_expanded)
+          : null,
+      borderRadius: BorderRadius.circular(AppRadii.card),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: tokens.surfaceHigh,
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: accentColor.withValues(alpha: 0.25),
+                ),
+              ),
+              alignment: Alignment.center,
+              child: Text(
+                '$score%',
+                style: AppTypography.bodyMedium.copyWith(
+                  color: accentColor,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.title ??
+                        _gradeTitle(widget.matchDetails.grade, score),
+                    style: AppTypography.bodySmallBold.copyWith(
+                      color: tokens.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _gradeSubtitle(score),
+                    style: AppTypography.caption.copyWith(
+                      color: tokens.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (widget.isExpandable) ...[
+              const SizedBox(width: AppSpacing.xs),
+              Icon(
+                _expanded
+                    ? Icons.keyboard_arrow_up_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                color: tokens.muted,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
+    final detailsContent = Padding(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        0,
+        AppSpacing.md,
+        AppSpacing.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Header
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: AppColors.softForest,
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: AppColors.primary.withValues(alpha: 0.2),
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  '$score%',
-                  style: AppTypography.h3.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _gradeTitle(matchDetails.grade, score),
-                      style: AppTypography.bodySmallBold.copyWith(
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _gradeSubtitle(score),
-                      style: AppTypography.caption.copyWith(
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: AppSpacing.md),
-          const Divider(height: 1, color: AppColors.borderLight),
+          Divider(height: 1, color: tokens.border),
           const SizedBox(height: AppSpacing.md),
 
-          // Metrics breakdown rows
           _buildMetricRow(
+            context: context,
             label: 'Route Overlap',
             value: '${metrics.routeOverlapPercentage}%',
             progress: (metrics.routeOverlapPercentage / 100.0).clamp(0.0, 1.0),
@@ -164,6 +220,7 @@ class SahyanMatchScoreBreakdownCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
 
           _buildMetricRow(
+            context: context,
             label: 'Pickup Deviation',
             value: '${metrics.pickupDistanceKm.toStringAsFixed(1)} km',
             progress: (1.0 - (metrics.pickupDistanceKm / 5.0)).clamp(0.1, 1.0),
@@ -172,19 +229,21 @@ class SahyanMatchScoreBreakdownCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
 
           _buildMetricRow(
+            context: context,
             label: 'Drop Deviation',
             value: '${metrics.destinationDistanceKm.toStringAsFixed(1)} km',
-            progress: (1.0 - (metrics.destinationDistanceKm / 5.0)).clamp(
-              0.1,
-              1.0,
-            ),
+            progress: (1.0 - (metrics.destinationDistanceKm / 5.0))
+                .clamp(0.1, 1.0),
             icon: Icons.location_on_outlined,
           ),
           const SizedBox(height: AppSpacing.sm),
 
           _buildMetricRow(
+            context: context,
             label: 'Time Difference',
-            value: '${metrics.departureDifferenceMinutes.abs()} min',
+            value: SahyanMatchScoreBreakdownCard.formatTimeDifference(
+              metrics.departureDifferenceMinutes,
+            ),
             progress: (1.0 - (metrics.departureDifferenceMinutes.abs() / 60.0))
                 .clamp(0.1, 1.0),
             icon: Icons.schedule_rounded,
@@ -192,6 +251,7 @@ class SahyanMatchScoreBreakdownCard extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
 
           _buildMetricRow(
+            context: context,
             label: 'Driver Reliability',
             value:
                 '${(factors.driverReliability / 20.0).clamp(1.0, 5.0).toStringAsFixed(1)} / 5',
@@ -199,27 +259,27 @@ class SahyanMatchScoreBreakdownCard extends StatelessWidget {
             icon: Icons.verified_user_rounded,
           ),
 
-          if (matchDetails.reasons.isNotEmpty) ...[
+          if (widget.matchDetails.reasons.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.md),
-            const Divider(height: 1, color: AppColors.borderLight),
+            Divider(height: 1, color: tokens.border),
             const SizedBox(height: AppSpacing.sm),
-            ...matchDetails.reasons.map(
+            ...widget.matchDetails.reasons.map(
               (reason) => Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.check_circle_outline_rounded,
                       size: 15,
-                      color: AppColors.primary,
+                      color: accentColor,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
                         reason,
                         style: AppTypography.caption.copyWith(
-                          color: AppColors.textSecondary,
+                          color: tokens.muted,
                         ),
                       ),
                     ),
@@ -231,32 +291,59 @@ class SahyanMatchScoreBreakdownCard extends StatelessWidget {
         ],
       ),
     );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: tokens.card,
+        borderRadius: BorderRadius.circular(AppRadii.card),
+        border: Border.all(color: tokens.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          header,
+          if (!widget.isExpandable)
+            detailsContent
+          else if (reduceMotion)
+            if (_expanded) detailsContent else const SizedBox.shrink()
+          else
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: _expanded ? detailsContent : const SizedBox.shrink(),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _buildMetricRow({
+    required BuildContext context,
     required String label,
     required String value,
     required double progress,
     required IconData icon,
   }) {
+    final tokens = context.sahyanTokens;
+    final accentColor = context.isDark ? tokens.mint : tokens.brand;
     return Column(
       children: [
         Row(
           children: [
-            Icon(icon, size: 15, color: AppColors.mutedSage),
+            Icon(icon, size: 15, color: tokens.muted),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
                 label,
                 style: AppTypography.caption.copyWith(
-                  color: AppColors.textSecondary,
+                  color: tokens.muted,
                 ),
               ),
             ),
             Text(
               value,
               style: AppTypography.caption.copyWith(
-                color: AppColors.textPrimary,
+                color: tokens.ink,
                 fontWeight: FontWeight.w600,
               ),
             ),
@@ -268,9 +355,9 @@ class SahyanMatchScoreBreakdownCard extends StatelessWidget {
           child: LinearProgressIndicator(
             value: progress,
             minHeight: 4,
-            backgroundColor: AppColors.surfaceContainer,
+            backgroundColor: tokens.surfaceHigh,
             valueColor: AlwaysStoppedAnimation<Color>(
-              progress >= 0.7 ? AppColors.primary : AppColors.mutedBrass,
+              progress >= 0.7 ? accentColor : AppColors.mutedBrass,
             ),
           ),
         ),

@@ -2,9 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:sahyan/app/providers/user_mode_provider.dart';
-import 'package:sahyan/app/theme/app_colors.dart';
 import 'package:sahyan/app/theme/app_radii.dart';
 import 'package:sahyan/app/theme/app_spacing.dart';
+import 'package:sahyan/app/theme/app_theme.dart';
 import 'package:sahyan/app/theme/app_typography.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:sahyan/core/services/route_service.dart';
@@ -32,11 +32,7 @@ class RideDetailsScreen extends ConsumerWidget {
   final String? rideId;
   final RideModel? initialRide;
 
-  const RideDetailsScreen({
-    super.key,
-    this.rideId,
-    this.initialRide,
-  });
+  const RideDetailsScreen({super.key, this.rideId, this.initialRide});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -61,9 +57,7 @@ class RideDetailsScreen extends ConsumerWidget {
           backgroundColor: AppColors.lightSurface,
           appBar: SahyanAppBar(title: 'Ride Overview'),
           body: Center(
-            child: CircularProgressIndicator(
-              color: AppColors.deepEmerald,
-            ),
+            child: CircularProgressIndicator(color: AppColors.deepEmerald),
           ),
         ),
         error: (err, stack) => Scaffold(
@@ -92,7 +86,7 @@ class RideDetailsScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    err.toString(),
+                    'Check your connection and try again.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontFamily: 'Plus Jakarta Sans',
@@ -137,46 +131,45 @@ class RideDetailsScreen extends ConsumerWidget {
   }
 
   Widget _buildScaffold(BuildContext context, WidgetRef ref, RideModel ride) {
-    final searchResult = ref.watch(selectedSearchResultProvider);
+    final selectedResult = ref.watch(selectedSearchResultProvider);
+    final searchResult = selectedResult?.ride.id == ride.id
+        ? selectedResult
+        : null;
     final departureFormatted = DateFormat(
       'EEE, dd MMM yyyy',
     ).format(ride.dateTime);
 
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
+    final primaryAccent = isDark ? tokens.mint : tokens.brand;
+
     return Scaffold(
-      backgroundColor: AppColors.lightSurface,
+      backgroundColor: tokens.canvas,
       appBar: SahyanAppBar(title: context.l10n.rideOverview),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Match breakdown card if search match details are available
-            if (searchResult?.match != null) ...[
-              SahyanMatchScoreBreakdownCard(matchDetails: searchResult!.match!),
-              const SizedBox(height: AppSpacing.md),
-            ] else if (searchResult != null) ...[
+            if (searchResult != null && searchResult.match == null) ...[
               Container(
                 padding: const EdgeInsets.all(AppSpacing.md),
                 decoration: BoxDecoration(
-                  color: AppColors.softMint.withValues(alpha: 0.25),
+                  color: tokens.surfaceHigh,
                   borderRadius: BorderRadius.circular(AppRadii.card),
                   border: Border.all(
-                    color: AppColors.deepEmerald.withValues(alpha: 0.2),
+                    color: primaryAccent.withValues(alpha: 0.25),
                   ),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.near_me_rounded,
-                      color: AppColors.deepEmerald,
-                      size: 20,
-                    ),
+                    Icon(Icons.near_me_rounded, color: primaryAccent, size: 20),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: Text(
                         searchResult.matchPreview,
                         style: AppTypography.bodyMedium.copyWith(
-                          color: AppColors.primaryText,
+                          color: tokens.ink,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -208,11 +201,13 @@ class RideDetailsScreen extends ConsumerWidget {
                 );
                 final distanceKm = ride.route != null
                     ? (ride.route!.distanceMeters / 1000).toStringAsFixed(0)
-                    : '219';
-                final durationSec = ride.route?.durationSeconds ?? 11700;
+                    : 'Unavailable';
+                final durationSec = ride.route?.durationSeconds ?? 0;
                 final hours = durationSec ~/ 3600;
                 final minutes = (durationSec % 3600) ~/ 60;
-                final durationText = hours > 0
+                final durationText = durationSec <= 0
+                    ? 'Duration unavailable'
+                    : hours > 0
                     ? '${hours}h ${minutes}m'
                     : '${minutes}m';
                 final detourKm = searchResult?.match != null
@@ -232,54 +227,27 @@ class RideDetailsScreen extends ConsumerWidget {
                         color: AppColors.darkEmerald,
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.alt_route_rounded,
-                                  color: AppColors.softMint,
-                                  size: 16,
-                                ),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: Text(
-                                    '$corridor · $distanceKm km · $durationText',
-                                    style: const TextStyle(
-                                      color: AppColors.white,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 12,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
+                          Text(
+                            ride.route == null
+                                ? 'Route details unavailable'
+                                : '$corridor · $distanceKm km · $durationText',
+                            style: const TextStyle(
+                              color: AppColors.white,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.softMint.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              detourKm != null
-                                  ? '${detourKm.toStringAsFixed(1)} km detour'
-                                  : 'Direct corridor',
+                          if (detourKm != null)
+                            Text(
+                              '${detourKm.toStringAsFixed(1)} km detour',
                               style: const TextStyle(
                                 color: AppColors.softMint,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 10,
+                                fontSize: 11,
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -347,25 +315,25 @@ class RideDetailsScreen extends ConsumerWidget {
                                     decoration: BoxDecoration(
                                       borderRadius: BorderRadius.circular(8),
                                       border: Border.all(
-                                        color: AppColors.border,
+                                        color: tokens.border,
                                         width: 0.8,
                                       ),
                                     ),
-                                    child: const Row(
+                                    child: Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Icon(
                                           Icons.open_in_full_rounded,
                                           size: 12,
-                                          color: AppColors.deepEmerald,
+                                          color: primaryAccent,
                                         ),
-                                        SizedBox(width: 4),
+                                        const SizedBox(width: 4),
                                         Text(
                                           'Expand Map',
                                           style: TextStyle(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w700,
-                                            color: AppColors.deepEmerald,
+                                            color: primaryAccent,
                                           ),
                                         ),
                                       ],
@@ -418,11 +386,15 @@ class RideDetailsScreen extends ConsumerWidget {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            RatingDisplay(rating: ride.driverRating),
+                            Flexible(
+                              child: RatingDisplay(rating: ride.driverRating),
+                            ),
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
-                                'Verified Community Driver',
+                                ride.isDriverVerified
+                                    ? 'Verified driver'
+                                    : 'Verification pending',
                                 style: AppTypography.caption.copyWith(
                                   color: AppColors.mutedText,
                                   fontWeight: FontWeight.w500,
@@ -444,7 +416,7 @@ class RideDetailsScreen extends ConsumerWidget {
 
             // Journey Route Card
             SahyanCard(
-              padding: AppSpacing.paddingCardLarge,
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -461,7 +433,9 @@ class RideDetailsScreen extends ConsumerWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      SahyanStatusBadge.fromRideStatus(ride.status),
+                      Flexible(
+                        child: SahyanStatusBadge.fromRideStatus(ride.status),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -651,7 +625,9 @@ class RideDetailsScreen extends ConsumerWidget {
                                   vertical: 2,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: AppColors.softMint.withValues(alpha: 0.3),
+                                  color: AppColors.softMint.withValues(
+                                    alpha: 0.3,
+                                  ),
                                   borderRadius: BorderRadius.circular(
                                     AppRadii.full,
                                   ),
@@ -679,20 +655,22 @@ class RideDetailsScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.softMint.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(AppRadii.sm),
-                    ),
-                    child: Text(
-                      '${ride.availableSeats} of ${ride.totalSeats} open',
-                      style: AppTypography.caption.copyWith(
-                        color: AppColors.deepEmerald,
-                        fontWeight: FontWeight.w600,
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.softMint.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(AppRadii.sm),
+                      ),
+                      child: Text(
+                        '${ride.availableSeats} of ${ride.totalSeats} open',
+                        style: AppTypography.caption.copyWith(
+                          color: AppColors.deepEmerald,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
@@ -776,15 +754,15 @@ class RideDetailsScreen extends ConsumerWidget {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.lightSurface,
+                            color: tokens.surfaceHigh,
                             borderRadius: BorderRadius.circular(AppRadii.sm),
-                            border: Border.all(color: AppColors.border),
+                            border: Border.all(color: tokens.border),
                           ),
                           child: Text(
                             amenity,
                             style: AppTypography.caption.copyWith(
                               fontWeight: FontWeight.w600,
-                              color: AppColors.primaryText,
+                              color: tokens.ink,
                             ),
                           ),
                         );
@@ -825,7 +803,7 @@ class RideDetailsScreen extends ConsumerWidget {
 
             // Transparent Contribution Breakdown Card
             SahyanCard(
-              padding: AppSpacing.paddingCardLarge,
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -931,18 +909,28 @@ class RideDetailsScreen extends ConsumerWidget {
 
             const SizedBox(height: AppSpacing.md),
 
+            // Expandable route compatibility breakdown
+            if (searchResult?.match != null) ...[
+              SahyanMatchScoreBreakdownCard(
+                matchDetails: searchResult!.match!,
+                isExpandable: true,
+                title: 'Why this ride matches',
+              ),
+              const SizedBox(height: AppSpacing.md),
+            ],
+
             // Trust, Safety & Cancellation Guidelines Card
             SahyanCard(
-              padding: AppSpacing.paddingCardLarge,
+              padding: const EdgeInsets.all(AppSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.shield_outlined,
                         size: 20,
-                        color: AppColors.deepEmerald,
+                        color: primaryAccent,
                       ),
                       const SizedBox(width: 8),
                       Expanded(
@@ -950,7 +938,7 @@ class RideDetailsScreen extends ConsumerWidget {
                           'Trust, Safety & Policies',
                           style: AppTypography.sectionHeader.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: AppColors.primaryText,
+                            color: tokens.ink,
                           ),
                         ),
                       ),
@@ -988,29 +976,31 @@ class RideDetailsScreen extends ConsumerWidget {
       bottomNavigationBar: SafeArea(
         child: Container(
           padding: const EdgeInsets.all(16),
-          decoration: const BoxDecoration(
-            color: AppColors.white,
-            border: Border(top: BorderSide(color: AppColors.border)),
+          decoration: BoxDecoration(
+            color: tokens.card,
+            border: Border(top: BorderSide(color: tokens.border)),
           ),
           child: Row(
             children: [
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Seat Contribution',
-                    style: AppTypography.caption.copyWith(
-                      color: AppColors.mutedText,
+              Flexible(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Seat Contribution',
+                      style: AppTypography.caption.copyWith(
+                        color: tokens.muted,
+                      ),
                     ),
-                  ),
-                  Text(
-                    '\u20B9${ride.contributionPerSeat.toStringAsFixed(0)}',
-                    style: AppTypography.screenTitle.copyWith(
-                      color: AppColors.deepEmerald,
+                    Text(
+                      '\u20B9${ride.contributionPerSeat.toStringAsFixed(0)}',
+                      style: AppTypography.screenTitle.copyWith(
+                        color: primaryAccent,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(width: 20),
               Expanded(child: _buildBookingButton(context, ref, ride)),
@@ -1101,7 +1091,11 @@ class RideDetailsScreen extends ConsumerWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.hourglass_top_rounded, size: 18, color: Color(0xFFD97706)),
+              const Icon(
+                Icons.hourglass_top_rounded,
+                size: 18,
+                color: Color(0xFFD97706),
+              ),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
@@ -1125,12 +1119,18 @@ class RideDetailsScreen extends ConsumerWidget {
           decoration: BoxDecoration(
             color: AppColors.softMint,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.deepEmerald.withValues(alpha: 0.3)),
+            border: Border.all(
+              color: AppColors.deepEmerald.withValues(alpha: 0.3),
+            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.check_circle_rounded, size: 18, color: AppColors.deepEmerald),
+              const Icon(
+                Icons.check_circle_rounded,
+                size: 18,
+                color: AppColors.deepEmerald,
+              ),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(

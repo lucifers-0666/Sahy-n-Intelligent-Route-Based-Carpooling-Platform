@@ -59,14 +59,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Enter pickup hub or address...'), findsOneWidget);
-      expect(find.text('Where to? (Destination)...'), findsOneWidget);
+      expect(find.text('Pickup city or address'), findsOneWidget);
+      expect(find.text('Where to?'), findsOneWidget);
 
       final originTextField = tester.widget<TextField>(
-        find.widgetWithText(TextField, 'Enter pickup hub or address...'),
+        find.widgetWithText(TextField, 'Pickup city or address'),
       );
       final destTextField = tester.widget<TextField>(
-        find.widgetWithText(TextField, 'Where to? (Destination)...'),
+        find.widgetWithText(TextField, 'Where to?'),
       );
 
       expect(originTextField.decoration?.border, equals(InputBorder.none));
@@ -108,14 +108,13 @@ void main() {
       expect(find.text('Rajkot'), findsOneWidget);
       expect(find.text('Nagpur City'), findsOneWidget);
 
-      final clearButtons = find.byIcon(Icons.cancel_rounded);
-      expect(clearButtons, findsNWidgets(2));
-
-      await tester.tap(clearButtons.first);
+      await tester.tap(find.byTooltip('Pickup options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Clear location'));
       await tester.pumpAndSettle();
 
       expect(originCtrl.text, isEmpty);
-      expect(find.text('Enter pickup hub or address...'), findsOneWidget);
+      expect(find.text('Pickup city or address'), findsOneWidget);
       expect(find.text('Nagpur City'), findsOneWidget);
     });
 
@@ -242,7 +241,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Tap pickup to open suggestions
-      await tester.tap(find.widgetWithText(TextField, 'Enter pickup hub or address...'));
+      await tester.tap(find.widgetWithText(TextField, 'Pickup city or address'));
       await tester.pumpAndSettle();
 
       expect(find.text('PICKUP CORRIDORS & HUBS'), findsOneWidget);
@@ -329,14 +328,14 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final mapButtons = find.byIcon(Icons.map_outlined);
-      expect(mapButtons, findsNWidgets(2));
-
-      await tester.tap(mapButtons.first);
+      await tester.tap(find.byTooltip('Pickup options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select on map'));
       await tester.pumpAndSettle();
       expect(pickupMapTapped, isTrue);
-
-      await tester.tap(mapButtons.last);
+      await tester.tap(find.byTooltip('Destination options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Select on map'));
       await tester.pumpAndSettle();
       expect(destMapTapped, isTrue);
     });

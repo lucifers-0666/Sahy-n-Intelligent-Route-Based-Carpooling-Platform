@@ -118,12 +118,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Note: Drivers will need driver licence and vehicle verification before offering rides.';
 
   @override
-  String get emailWhyWeAsk =>
-      'Why we ask: for monthly trip statements and tax receipts.';
+  String get emailWhyWeAsk => 'For account access and journey updates.';
 
   @override
-  String get passwordWhyWeAsk =>
-      'Why we ask: sign in without waiting for SMS on other devices.';
+  String get passwordWhyWeAsk => 'Use your password to sign in on any device.';
 
   @override
   String get logoutPromptTitle => 'Log out of Sahyān?';
@@ -964,4 +962,37 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get retryAction => 'Retry';
+
+  @override
+  String get findRide => 'Find a ride';
+
+  @override
+  String get fromLabel => 'From';
+
+  @override
+  String get toLabel => 'To';
+
+  @override
+  String get sharedJourneyMessage => 'Same route. Shared costs.';
+
+  @override
+  String get popularRoutesTitle => 'Popular routes';
+
+  @override
+  String get routeShortcutHint => 'Route shortcut · search for availability';
+
+  @override
+  String get pickupSearchHint => 'Pickup city or address';
+
+  @override
+  String get destinationSearchHint => 'Where to?';
+
+  @override
+  String get shareSeatsTitle => 'Share seats, split travel costs.';
+
+  @override
+  String get shareSeatsDescription => 'Verify your details to offer a ride.';
+
+  @override
+  String get illustrativeRoute => 'Illustrative route';
 }

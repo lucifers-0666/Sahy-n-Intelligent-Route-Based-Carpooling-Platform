@@ -117,27 +117,27 @@ void main() {
     );
 
     testWidgets(
-      'Center Offer Ride button is elevated with primary forest green styling',
+      'Center Offer Ride action uses compact primary styling',
       (tester) async {
         await tester.pumpWidget(buildTestNavBar(currentIndex: 0));
         await tester.pumpAndSettle();
 
         final addIcon = tester.widget<Icon>(find.byIcon(Icons.add_rounded));
         expect(addIcon.color, AppColors.white);
-        expect(addIcon.size, 28);
+        expect(addIcon.size, 22);
 
         final elevatedCircleFinder = find.ancestor(
           of: find.byIcon(Icons.add_rounded),
-          matching: find.byType(Container),
+          matching: find.byType(AnimatedContainer),
         );
         expect(elevatedCircleFinder, findsWidgets);
 
-        final circleContainer = tester.widget<Container>(
+        final circleContainer = tester.widget<AnimatedContainer>(
           elevatedCircleFinder.first,
         );
         final decoration = circleContainer.decoration as BoxDecoration;
         expect(decoration.color, AppColors.primaryForest);
-        expect(decoration.shape, BoxShape.circle);
+        expect(decoration.borderRadius, BorderRadius.circular(12));
       },
     );
   });

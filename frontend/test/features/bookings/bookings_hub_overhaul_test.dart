@@ -236,7 +236,7 @@ void main() {
       // 3. Route & Time Matrix
       expect(find.text('06:30 PM'), findsOneWidget);
       expect(find.text('09:45 PM'), findsOneWidget);
-      expect(find.text('215.0 km · Non-stop · Est. 3h 15m'), findsOneWidget);
+      expect(find.text('215.0 km · Est. 3h 15m'), findsOneWidget);
 
       // 4. Contactless Boarding PIN Container
       expect(find.text('CONTACTLESS BOARDING PIN'), findsOneWidget);
@@ -298,34 +298,17 @@ void main() {
       expect(find.text('Rate Trip & Driver'), findsOneWidget);
     });
 
-    testWidgets('Eco and Carbon Impact Bento opens breakdown modal', (tester) async {
+    testWidgets('Does not display fabricated environmental achievements', (tester) async {
       await tester.binding.setSurfaceSize(const Size(393, 852));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await tester.pumpWidget(createWidgetUnderTest());
       await tester.pumpAndSettle();
 
-      // Verify eco impact bento
-      final ecoFinder = find.text('You saved 14.8 kg CO₂ this month');
-      expect(ecoFinder, findsOneWidget);
-      expect(find.text('Top 12% among Gujarat EV Corridor sharers'), findsOneWidget);
-
-      // Tap eco bento to open modal
-      await tester.tap(ecoFinder);
-      await tester.pumpAndSettle();
-
-      // Verify modal content
-      expect(find.text('Carbon Savings Breakdown'), findsOneWidget);
-      expect(find.text('Total CO₂ Offset'), findsOneWidget);
-      expect(find.text('Fuel Conserved'), findsOneWidget);
-      expect(find.text('Corridor Distance'), findsOneWidget);
-      expect(find.text('Fleet Efficiency'), findsOneWidget);
-      expect(find.text('Done'), findsOneWidget);
-
-      // Dismiss modal
-      await tester.tap(find.text('Done'));
-      await tester.pumpAndSettle();
+      expect(find.text('You saved 14.8 kg CO₂ this month'), findsNothing);
+      expect(find.text('Top 12% among Gujarat EV Corridor sharers'), findsNothing);
       expect(find.text('Carbon Savings Breakdown'), findsNothing);
+
     });
 
     testWidgets('Renders without overflow on 320dp narrow viewport', (tester) async {

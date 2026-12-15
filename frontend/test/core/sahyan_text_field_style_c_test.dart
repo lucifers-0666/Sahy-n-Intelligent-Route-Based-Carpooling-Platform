@@ -25,7 +25,7 @@ Widget wrapWithTheme(Widget child, {bool isDark = false, double textScale = 1.0}
 
 void main() {
   group('SahyanTextField Style C Specification Tests', () {
-    testWidgets('1. Rest state renders OutlineInputBorder with 1.5dp border and radius 14', (
+    testWidgets('1. Rest state renders OutlineInputBorder with 1dp resting border and radius 14', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -46,8 +46,8 @@ void main() {
 
       final border = decoration.enabledBorder as OutlineInputBorder;
       expect(border.borderRadius, BorderRadius.circular(14));
-      expect(border.borderSide.width, 1.5);
-      expect(border.borderSide.color, const Color(0xFF7C918A));
+      expect(border.borderSide.width, 1.0);
+      expect(border.borderSide.color, const Color(0xFFB8C9C1));
     });
 
     testWidgets('2. Focus state updates border to 2.0dp brand color', (tester) async {

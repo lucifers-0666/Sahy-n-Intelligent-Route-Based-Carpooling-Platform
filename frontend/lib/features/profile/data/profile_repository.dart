@@ -31,6 +31,7 @@ abstract class ProfileRepository {
   Future<Map<String, dynamic>> submitDriverApplication({
     required String licenseNumber,
     String? licenseDocUrl,
+    String? licenseExpiryDate,
     String? rcDocUrl,
     String? idDocUrl,
   });
@@ -210,6 +211,7 @@ class ProfileRepositoryImpl implements ProfileRepository {
   Future<Map<String, dynamic>> submitDriverApplication({
     required String licenseNumber,
     String? licenseDocUrl,
+    String? licenseExpiryDate,
     String? rcDocUrl,
     String? idDocUrl,
   }) async {
@@ -220,6 +222,8 @@ class ProfileRepositoryImpl implements ProfileRepository {
       if (rcDocUrl != null && rcDocUrl.isNotEmpty) 'rcDocUrl': rcDocUrl,
       if (idDocUrl != null && idDocUrl.isNotEmpty) 'idDocUrl': idDocUrl,
     };
+
+    if (licenseExpiryDate != null) { payload['licenseExpiryDate'] = licenseExpiryDate; }
 
     final response = await apiClient.post(
       '/users/driver-application',

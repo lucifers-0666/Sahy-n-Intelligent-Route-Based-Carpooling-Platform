@@ -325,7 +325,7 @@ class _OfferRideStep2State extends ConsumerState<OfferRideStep2> {
                         ),
                         SizedBox(height: 2),
                         Text(
-                          'Leave middle seat empty for executive luxury comfort',
+                          'Reduce offered seats if you prefer more space',
                           style: TextStyle(
                             fontSize: 11.5,
                             color: Color(0xFF5C6E64),
@@ -436,7 +436,7 @@ class _OfferRideStep2State extends ConsumerState<OfferRideStep2> {
               ),
               const SizedBox(height: 12),
 
-              // Live Dynamic Math Pill: Max Fuel Recovery: ₹700 (2 seats × ₹350)
+              // Live Dynamic Math Pill: Maximum shared contribution: ₹700 (2 seats × ₹350)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -455,7 +455,7 @@ class _OfferRideStep2State extends ConsumerState<OfferRideStep2> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Max Fuel Recovery: \u20B9$totalRecovery (${draft.availableSeats} seats \u00D7 \u20B9${draft.contributionPerSeat.toStringAsFixed(0)})',
+                        'Maximum shared contribution: \u20B9$totalRecovery (${draft.availableSeats} seats \u00D7 \u20B9${draft.contributionPerSeat.toStringAsFixed(0)})',
                         style: const TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w700,

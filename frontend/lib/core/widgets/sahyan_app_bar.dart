@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/app_typography.dart';
 
 import '../../shared/widgets/sahyan_logo.dart';
@@ -14,7 +14,7 @@ class SahyanAppBar extends StatelessWidget implements PreferredSizeWidget {
   final bool showBackButton;
   final VoidCallback? onBackPressed;
   final List<Widget>? actions;
-  final Color backgroundColor;
+  final Color? backgroundColor;
   final bool centerTitle;
   final bool showBrandLogo;
 
@@ -25,7 +25,7 @@ class SahyanAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.showBackButton = true,
     this.onBackPressed,
     this.actions,
-    this.backgroundColor = AppColors.warmBackground,
+    this.backgroundColor,
     this.centerTitle = false,
     this.showBrandLogo = false,
   });
@@ -35,21 +35,22 @@ class SahyanAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.sahyanTokens;
     final canPop =
         Navigator.of(context).canPop() ||
         (GoRouter.maybeOf(context)?.canPop() ?? false);
 
     return AppBar(
-      backgroundColor: backgroundColor,
+      backgroundColor: backgroundColor ?? tokens.canvas,
       scrolledUnderElevation: 0,
       elevation: 0,
       centerTitle: centerTitle,
       automaticallyImplyLeading: false,
       leading: (showBackButton && canPop)
           ? IconButton(
-              icon: const Icon(
+              icon: Icon(
                 Icons.arrow_back,
-                color: AppColors.textPrimary,
+                color: tokens.ink,
                 size: 22,
               ),
               tooltip: 'Back',
@@ -84,7 +85,7 @@ class SahyanAppBar extends StatelessWidget implements PreferredSizeWidget {
                 child: Text(
                   title,
                   style: AppTypography.sectionHeader.copyWith(
-                    color: AppColors.textPrimary,
+                    color: tokens.ink,
                     fontWeight: FontWeight.w700,
                   ),
                   overflow: TextOverflow.ellipsis,
@@ -97,7 +98,7 @@ class SahyanAppBar extends StatelessWidget implements PreferredSizeWidget {
             Text(
               subtitle!,
               style: AppTypography.caption.copyWith(
-                color: AppColors.textSecondary,
+                color: tokens.muted,
               ),
             ),
           ],

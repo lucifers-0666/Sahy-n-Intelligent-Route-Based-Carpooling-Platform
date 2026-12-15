@@ -1,3 +1,4 @@
+import '../../../../core/services/device_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/widgets/design_system.dart';
@@ -27,17 +28,19 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     'Running 5 mins late',
     'Where are you waiting?',
     'On my way!',
-    'Vehicle verified & ready',
+    'Ready at the pickup point',
   ];
 
   @override
   void initState() {
     super.initState();
     Future.microtask(() {
-      final targetId = widget.initialConversation?.id ?? widget.conversationId;
+      final targetId =
+          widget.initialConversation?.bookingId ??
+          widget.initialConversation?.id ??
+          widget.conversationId;
       if (targetId != null) {
         ref.read(messagingProvider.notifier).loadMessages(targetId);
-        ref.read(messagingProvider.notifier).markAsRead(targetId);
       }
     });
   }
@@ -67,11 +70,22 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
     return '$hour:$minute';
   }
 
-  void _handleSend(String convId, String text) {
+  Future<void> _handleSend(String convId, String text) async {
     if (text.trim().isEmpty) return;
-    ref.read(messagingProvider.notifier).sendMessage(convId, text.trim());
-    _messageController.clear();
-    _scrollToBottom();
+    final sent = await ref
+        .read(messagingProvider.notifier)
+        .sendMessage(convId, text.trim());
+    if (!mounted) return;
+    if (sent) {
+      if (_messageController.text.trim() == text.trim()) {
+        _messageController.clear();
+      }
+      _scrollToBottom();
+    } else {
+      if (_messageController.text.trim().isEmpty) {
+        _messageController.text = text;
+      }
+    }
   }
 
   @override
@@ -93,15 +107,19 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       }
     }
 
+    if (conv == null && (widget.conversationId == null || widget.conversationId!.isEmpty)) {
+      return const Scaffold(appBar: SahyanAppBar(title: 'Messages'), body: Center(child: Padding(
+        padding: EdgeInsets.all(24), child: Text('Open a booking conversation to send a message.'))));
+    }
     if (conv == null) {
       // Create ad-hoc conversation context if opened with a specific conversation/booking ID
-      final adHocId = widget.conversationId ?? 'active-booking';
+      final adHocId = widget.conversationId!;
       conv = Conversation(
         id: adHocId,
         bookingId: adHocId,
         participantName: 'Carpool Partner',
         participantRole: 'Trip Contact',
-        routeSummary: 'Active Corridor Journey',
+        routeSummary: 'Booking conversation',
         lastMessage: '',
         lastMessageTime: DateTime.now(),
         unreadCount: 0,
@@ -125,17 +143,20 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
               size: 20,
             ),
             tooltip: 'Call',
-            onPressed: () {
-              final phoneToCall = conv!.phone ?? '+91 98765 43210';
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Calling ${conv.participantName} ($phoneToCall)...',
+            onPressed: () async {
+              final phone = conv!.phone;
+              final opened =
+                  phone != null &&
+                  await ref.read(deviceActionsProvider).dial(phone);
+              if (!opened && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Calling is unavailable for this conversation.',
+                    ),
                   ),
-                  backgroundColor: AppColors.deepForest,
-                  duration: const Duration(seconds: 2),
-                ),
-              );
+                );
+              }
             },
           ),
         ],
@@ -143,6 +164,17 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
       body: SafeArea(
         child: Column(
           children: [
+            if (state.errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: TextButton.icon(
+                  icon: const Icon(Icons.refresh),
+                  label: Text(state.errorMessage!),
+                  onPressed: () => ref
+                      .read(messagingProvider.notifier)
+                      .loadMessages(conv!.bookingId ?? conv.id),
+                ),
+              ),
             // Route Banner
             Container(
               padding: const EdgeInsets.symmetric(
@@ -253,7 +285,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                     return Padding(
                       padding: const EdgeInsets.only(right: 8),
                       child: InkWell(
-                        onTap: () => _handleSend(conv!.id, text),
+                        onTap: () => _handleSend(conv!.bookingId ?? conv.id, text),
                         borderRadius: BorderRadius.circular(20),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -347,7 +379,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                           vertical: 10,
                         ),
                       ),
-                      onSubmitted: (val) => _handleSend(conv!.id, val),
+                      onSubmitted: (val) => _handleSend(conv!.bookingId ?? conv.id, val),
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -364,7 +396,7 @@ class _ChatDetailScreenState extends ConsumerState<ChatDetailScreen> {
                       ),
                       tooltip: 'Send',
                       onPressed: () =>
-                          _handleSend(conv!.id, _messageController.text),
+                          _handleSend(conv!.bookingId ?? conv.id, _messageController.text),
                     ),
                   ),
                 ],

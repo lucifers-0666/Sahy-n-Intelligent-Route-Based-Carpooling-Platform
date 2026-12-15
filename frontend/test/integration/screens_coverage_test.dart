@@ -224,7 +224,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Driver Navigation HUD'), findsOneWidget);
+      expect(find.text('Your journey'), findsOneWidget);
       expect(find.text('Complete Journey'), findsOneWidget);
       verifyNoEmojisInTree(tester);
     });
@@ -236,8 +236,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Safety Center'), findsOneWidget);
-      expect(find.text('EMERGENCY ASSISTANCE'), findsOneWidget);
-      expect(find.text('Emergency SOS'), findsOneWidget);
+      expect(find.text('Help for your journey'), findsOneWidget);
+      expect(find.text('Emergency assistance'), findsOneWidget);
       verifyNoEmojisInTree(tester);
     });
   });
@@ -248,8 +248,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Help & Support'), findsOneWidget);
-      expect(find.text('RECENT JOURNEY'), findsOneWidget);
-      expect(find.text('Knowledge Hub'), findsOneWidget);
+      expect(find.text('RECENT JOURNEY'), findsNothing);
+      expect(find.byType(ExpansionTile), findsWidgets);
       verifyNoEmojisInTree(tester);
     });
   });

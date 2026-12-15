@@ -149,15 +149,16 @@ class RideModel extends Equatable {
   }
 
   static double _parseRating(dynamic raw) {
-    if (raw == null) return 4.8;
+    if (raw == null) return 0;
     if (raw is num) return raw.toDouble();
     if (raw is Map) {
+      if (raw['count'] == 0) return 0;
       final avg = raw['average'] ?? raw['rating'] ?? raw['score'];
       if (avg is num) return avg.toDouble();
-      if (avg is String) return double.tryParse(avg) ?? 4.8;
+      if (avg is String) return double.tryParse(avg) ?? 0;
     }
-    if (raw is String) return double.tryParse(raw) ?? 4.8;
-    return 4.8;
+    if (raw is String) return double.tryParse(raw) ?? 0;
+    return 0;
   }
 
   static int _parseInt(dynamic val, [int fallback = 0]) {
@@ -178,21 +179,25 @@ class RideModel extends Equatable {
     // 1. Resolve Driver details
     String driverId = '';
     String driverName = 'Driver';
-    double driverRating = 4.8;
+    double driverRating = 0;
     String? driverPhoto;
     bool isDriverVerified = false;
 
     if (json['driver'] is Map) {
       final d = json['driver'] as Map;
       driverId = d['id']?.toString() ?? d['_id']?.toString() ?? '';
-      driverName = d['name']?.toString() ?? d['fullName']?.toString() ?? 'Driver';
+      driverName =
+          d['name']?.toString() ?? d['fullName']?.toString() ?? 'Driver';
       driverRating = _parseRating(d['rating']);
-      driverPhoto = d['profileImage']?.toString() ?? d['profilePhoto']?.toString();
-      isDriverVerified = d['isVerified'] == true ||
+      driverPhoto =
+          d['profileImage']?.toString() ?? d['profilePhoto']?.toString();
+      isDriverVerified =
+          d['isVerified'] == true ||
           d['isPhoneVerified'] == true ||
           d['isIdentityVerified'] == true;
     } else {
-      driverId = json['driverId']?.toString() ??
+      driverId =
+          json['driverId']?.toString() ??
           (json['driver'] is String ? json['driver'] as String : '');
       driverName = json['driverName']?.toString() ?? 'Driver';
       driverRating = _parseRating(json['driverRating']);
@@ -341,14 +346,14 @@ class RideModel extends Equatable {
       notes: json['notes'] as String?,
       stopovers: (json['stopovers'] is List)
           ? (json['stopovers'] as List)
-              .whereType<Map>()
-              .map((s) => LocationModel.fromJson(Map<String, dynamic>.from(s)))
-              .toList()
+                .whereType<Map>()
+                .map(
+                  (s) => LocationModel.fromJson(Map<String, dynamic>.from(s)),
+                )
+                .toList()
           : const [],
       breakDisclosures: (json['breakDisclosures'] is List)
-          ? (json['breakDisclosures'] as List)
-              .map((b) => b.toString())
-              .toList()
+          ? (json['breakDisclosures'] as List).map((b) => b.toString()).toList()
           : const [],
     );
   }

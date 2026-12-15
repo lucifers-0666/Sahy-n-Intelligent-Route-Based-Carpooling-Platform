@@ -79,7 +79,7 @@ bool isValidIndianMobile(String phone) {
 /// - Single border owner: Flutter's [OutlineInputBorder] cuts the notch gap automatically
 /// - Label sits on the border with [FloatingLabelBehavior.always]
 /// - Never fakes the notch with a background chip (works cleanly over gradients & route lines)
-/// - Radius 14 dp, Rest border 1.5 dp (#7C918A), Focus 2 dp brand (#0B5D4B)
+/// - Radius 14 dp, Rest border 1 dp (#B8C9C1), Focus 2 dp brand (#0B5D4B)
 /// - Error border 1.5-2 dp (#C23B2F) with icon + message below
 /// - Label 13 sp w600 sitting on the border (muted at rest, brand on focus, red on error)
 /// - Field fill white ~70% (#B3FFFFFF) via token [fieldFill] (can be set to Colors.transparent)
@@ -212,8 +212,8 @@ class _SahyanTextFieldState extends State<SahyanTextField> {
     final hint = isDark
         ? AppColors.darkMuted.withValues(alpha: 0.75)
         : const Color(0xFF6F8079);
-    final rest = isDark ? const Color(0xFF5A6E67) : const Color(0xFF7C918A);
-    const error = Color(0xFFC23B2F);
+    final rest = isDark ? const Color(0xFF5A6E67) : const Color(0xFFB8C9C1);
+    final error = isDark ? AppColors.darkError : AppColors.errorText;
     final defaultFieldFill =
         isDark ? const Color(0xB312302A) : const Color(0xB3FFFFFF);
     final effectiveFieldFill = widget.fieldFill ?? defaultFieldFill;
@@ -349,7 +349,7 @@ class _SahyanTextFieldState extends State<SahyanTextField> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.error_outline_rounded,
                         size: 16,
                         color: error,
@@ -370,8 +370,8 @@ class _SahyanTextFieldState extends State<SahyanTextField> {
                   ),
                 )
               : null,
-          border: _border(rest, 1.5),
-          enabledBorder: _border(rest, 1.5),
+          border: _border(rest, 1.0),
+          enabledBorder: _border(rest, 1.0),
           focusedBorder: _border(brand, 2.0),
           errorBorder: _border(error, 1.5),
           focusedErrorBorder: _border(error, 2.0),

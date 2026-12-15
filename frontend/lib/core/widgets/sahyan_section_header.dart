@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/app_typography.dart';
 
 /// Standardized Sahyān Section Header component.
@@ -25,6 +25,8 @@ class SahyanSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
     return Padding(
       padding: padding,
       child: Row(
@@ -38,7 +40,7 @@ class SahyanSectionHeader extends StatelessWidget {
                 Text(
                   title,
                   style: AppTypography.sectionHeader.copyWith(
-                    color: AppColors.textPrimary,
+                    color: tokens.ink,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -46,7 +48,10 @@ class SahyanSectionHeader extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
-                    style: AppTypography.secondary.copyWith(fontSize: 13),
+                    style: AppTypography.secondary.copyWith(
+                      fontSize: 13,
+                      color: tokens.muted,
+                    ),
                   ),
                 ],
               ],
@@ -65,7 +70,7 @@ class SahyanSectionHeader extends StatelessWidget {
               child: Text(
                 actionLabel!,
                 style: AppTypography.button.copyWith(
-                  color: AppColors.primaryForest,
+                  color: isDark ? tokens.mint : tokens.brand,
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),

@@ -118,12 +118,10 @@ class AppLocalizationsHi extends AppLocalizations {
       'नोट: राइड पेश करने से पहले ड्राइविंग लाइसेंस और वाहन सत्यापन आवश्यक होगा.';
 
   @override
-  String get emailWhyWeAsk =>
-      'हम क्यों पूछते हैं: मासिक यात्रा विवरण और रसीदों के लिए.';
+  String get emailWhyWeAsk => 'अकाउंट और यात्रा के अपडेट के लिए।';
 
   @override
-  String get passwordWhyWeAsk =>
-      'हम क्यों पूछते हैं: अन्य डिवाइस पर SMS की प्रतीक्षा किए बिना साइन इन करने के लिए.';
+  String get passwordWhyWeAsk => 'किसी भी डिवाइस पर पासवर्ड से साइन इन करें।';
 
   @override
   String get logoutPromptTitle => 'सहयान से लॉग आउट करें?';
@@ -964,4 +962,37 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get retryAction => 'पुनः प्रयास करें';
+
+  @override
+  String get findRide => 'राइड खोजें';
+
+  @override
+  String get fromLabel => 'कहाँ से';
+
+  @override
+  String get toLabel => 'कहाँ तक';
+
+  @override
+  String get sharedJourneyMessage => 'एक रास्ता। साझा खर्च।';
+
+  @override
+  String get popularRoutesTitle => 'लोकप्रिय मार्ग';
+
+  @override
+  String get routeShortcutHint => 'मार्ग चुनें · उपलब्धता खोजें';
+
+  @override
+  String get pickupSearchHint => 'प्रस्थान शहर या पता';
+
+  @override
+  String get destinationSearchHint => 'कहाँ जाना है?';
+
+  @override
+  String get shareSeatsTitle => 'सीटें साझा करें, यात्रा खर्च बाँटें।';
+
+  @override
+  String get shareSeatsDescription => 'राइड देने के लिए विवरण सत्यापित करें।';
+
+  @override
+  String get illustrativeRoute => 'उदाहरण मार्ग';
 }

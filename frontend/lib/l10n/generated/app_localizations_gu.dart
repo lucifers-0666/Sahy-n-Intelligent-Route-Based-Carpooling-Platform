@@ -118,12 +118,10 @@ class AppLocalizationsGu extends AppLocalizations {
       'નોંધ: રાઇડ ઓફર કરતા પહેલા ડ્રાઇવિંગ લાઇસન્સ અને વાહન ચકાસણી ફરજિયાત છે.';
 
   @override
-  String get emailWhyWeAsk =>
-      'શા માટે પૂછીએ છીએ: માસિક મુસાફરી સ્ટેટમેન્ટ અને રસીદો માટે.';
+  String get emailWhyWeAsk => 'એકાઉન્ટ અને મુસાફરીના અપડેટ માટે.';
 
   @override
-  String get passwordWhyWeAsk =>
-      'શા માટે પૂછીએ છીએ: અન્ય ઉપકરણો પર SMS ની રાહ જોયા વિના સાઇન ઇન કરવા માટે.';
+  String get passwordWhyWeAsk => 'કોઈપણ ઉપકરણ પર પાસવર્ડથી સાઇન ઇન કરો.';
 
   @override
   String get logoutPromptTitle => 'સહયાનમાંથી લૉગ આઉટ કરવું છે?';
@@ -963,4 +961,37 @@ class AppLocalizationsGu extends AppLocalizations {
 
   @override
   String get retryAction => 'ફરી પ્રયાસ કરો';
+
+  @override
+  String get findRide => 'રાઇડ શોધો';
+
+  @override
+  String get fromLabel => 'ક્યાંથી';
+
+  @override
+  String get toLabel => 'ક્યાં સુધી';
+
+  @override
+  String get sharedJourneyMessage => 'એક જ માર્ગ. વહેંચાયેલ ખર્ચ.';
+
+  @override
+  String get popularRoutesTitle => 'લોકપ્રિય માર્ગો';
+
+  @override
+  String get routeShortcutHint => 'માર્ગ પસંદ કરો · ઉપલબ્ધતા શોધો';
+
+  @override
+  String get pickupSearchHint => 'પ્રસ્થાન શહેર અથવા સરનામું';
+
+  @override
+  String get destinationSearchHint => 'ક્યાં જવું છે?';
+
+  @override
+  String get shareSeatsTitle => 'સીટો વહેંચો, મુસાફરીનો ખર્ચ વહેંચો.';
+
+  @override
+  String get shareSeatsDescription => 'રાઇડ ઓફર કરવા વિગતો ચકાસાવો.';
+
+  @override
+  String get illustrativeRoute => 'ઉદાહરણરૂપ માર્ગ';
 }

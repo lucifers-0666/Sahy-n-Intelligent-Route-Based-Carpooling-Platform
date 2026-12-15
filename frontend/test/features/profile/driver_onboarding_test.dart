@@ -131,6 +131,7 @@ class MockProfileRepository implements ProfileRepository {
   Future<Map<String, dynamic>> submitDriverApplication({
     required String licenseNumber,
     String? licenseDocUrl,
+    String? licenseExpiryDate,
     String? rcDocUrl,
     String? idDocUrl,
   }) async {

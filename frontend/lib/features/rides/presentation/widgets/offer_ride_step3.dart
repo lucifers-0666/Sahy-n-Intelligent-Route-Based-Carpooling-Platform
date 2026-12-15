@@ -205,7 +205,7 @@ class OfferRideStep3 extends ConsumerWidget {
                       focusedBorder: InputBorder.none,
                       contentPadding: EdgeInsets.all(10),
                       hintText:
-                          'Add pickup landmark or travel instructions (e.g. Leaving from Iscon circle sharp at 11 PM)...',
+                          'Add a pickup landmark or useful travel instructions',
                       hintStyle: TextStyle(
                         fontSize: 12.5,
                         color: Color(0xFF8A9A90),

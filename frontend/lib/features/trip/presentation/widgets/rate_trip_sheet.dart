@@ -57,19 +57,26 @@ class _RateTripSheetState extends ConsumerState<RateTripSheet> {
   }
 
   Future<void> _submitReview() async {
+    final bookingId = widget.booking?.id;
+    if (bookingId == null || bookingId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Open a completed booking to leave a review.'),
+        ),
+      );
+      return;
+    }
     setState(() => _isSubmitting = true);
-    final bookingId = widget.booking?.id ?? 'demo-booking-id';
-    final repo = ref.read(reviewRepositoryProvider);
-
-    await repo.submitReview(
-      bookingId: bookingId,
-      rating: _rating,
-      tags: _selectedTags.toList(),
-      comment: _commentController.text.trim(),
-    );
-
-    if (mounted) {
-      setState(() => _isSubmitting = false);
+    try {
+      await ref
+          .read(reviewRepositoryProvider)
+          .submitReview(
+            bookingId: bookingId,
+            rating: _rating,
+            tags: _selectedTags.toList(),
+            comment: _commentController.text.trim(),
+          );
+      if (!mounted) return;
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -77,9 +84,18 @@ class _RateTripSheetState extends ConsumerState<RateTripSheet> {
             'Thank you! Your $_rating-star review has been recorded.',
           ),
           backgroundColor: SahyanColors.primaryDark,
-          duration: const Duration(seconds: 2),
         ),
       );
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Your review could not be saved. Please try again.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
     }
   }
 

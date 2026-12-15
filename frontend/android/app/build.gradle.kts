@@ -1,3 +1,6 @@
+import java.io.File
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -46,4 +49,63 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+// Permanent safeguard against incremental Gradle/AGP asset-bundle drops
+// (ensures AssetManifest.bin, FontManifest.json, MaterialIcons, and assets/ are always packaged).
+afterEvaluate {
+    val variantInfos = listOf(
+        Triple("Debug", "debug", "debug_android_application"),
+        Triple("Profile", "profile", "android_aot_bundle_profile_android-arm64"),
+        Triple("Release", "release", "android_aot_bundle_release_android-arm64"),
+    )
+
+    for ((cap, lower, defaultRule) in variantInfos) {
+        val copyTaskName = "copyFlutterAssets$cap"
+        val compressTaskName = "compress${cap}Assets"
+        val packageTaskName = "package$cap"
+
+        tasks.matching { it.name == copyTaskName }.configureEach {
+            doFirst {
+                val flutterDir = layout.buildDirectory.dir("intermediates/flutter/$lower").get().asFile
+                val assetsDir = File(flutterDir, "flutter_assets")
+                val manifestBin = File(assetsDir, "AssetManifest.bin")
+                val fontManifest = File(assetsDir, "FontManifest.json")
+                if (!manifestBin.exists() || manifestBin.length() == 0L || !fontManifest.exists()) {
+                    logger.lifecycle("[$copyTaskName] Missing AssetManifest.bin or FontManifest.json; regenerating flutter_assets...")
+                    val props = Properties()
+                    val localPropsFile = rootProject.file("local.properties")
+                    if (localPropsFile.exists()) {
+                        localPropsFile.inputStream().use { stream -> props.load(stream) }
+                    }
+                    val flutterSdk = props.getProperty("flutter.sdk")
+                    if (flutterSdk != null) {
+                        val isWin = System.getProperty("os.name").lowercase().contains("win")
+                        val relBin = if (isWin) "bin/flutter.bat" else "bin/flutter"
+                        val flutterBin = File(flutterSdk, relBin).absolutePath
+                        val proc = ProcessBuilder(
+                            flutterBin,
+                            "assemble",
+                            "--no-version-check",
+                            "--output=${flutterDir.absolutePath}",
+                            "-dTargetFile=lib/main.dart",
+                            "-dTargetPlatform=android",
+                            "-dBuildMode=$lower",
+                            "-dAndroidArchs=android-arm android-arm64 android-x64",
+                            defaultRule,
+                        )
+                            .directory(rootProject.projectDir.parentFile)
+                            .redirectErrorStream(true)
+                            .start()
+                        proc.inputStream.bufferedReader().readText()
+                        proc.waitFor()
+                    }
+                }
+            }
+        }
+
+        tasks.matching { it.name == compressTaskName || it.name == packageTaskName }.configureEach {
+            dependsOn(copyTaskName)
+        }
+    }
 }

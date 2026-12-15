@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'package:image_picker/image_picker.dart';
+import 'package:intl/intl.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -27,12 +30,13 @@ class _DriverOnboardingScreenState
   final _formKey = GlobalKey<FormState>();
 
   final _licenseController = TextEditingController();
-  final _expiryController = TextEditingController(text: '31/12/2035');
+  final _expiryController = TextEditingController();
 
   bool _agreeSafetyPolicy = false;
   bool _agreeCostSharingOnly = false;
   String _selectedDocType = 'Smart Card DL';
   String? _uploadedDocName;
+  bool _isUploadingDoc = false;
 
   @override
   void initState() {
@@ -52,6 +56,23 @@ class _DriverOnboardingScreenState
     super.dispose();
   }
 
+  Future<void> _pickLicencePhoto() async {
+    if (_isUploadingDoc) return;
+    setState(() => _isUploadingDoc = true);
+    try {
+      final image = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 85, maxWidth: 1600);
+      if (image == null) return;
+      final bytes = await image.readAsBytes();
+      if (bytes.length > 2 * 1024 * 1024) throw StateError('Photo too large');
+      final mime = bytes.length > 3 && bytes[0] == 137 && bytes[1] == 80 ? 'png' : 'jpeg';
+      final response = await ref.read(apiClientProvider).post('/users/driver-documents', body: {'image': 'data:image/$mime;base64,${base64Encode(bytes)}'});
+      if (response['success'] != true) throw StateError('Upload failed');
+      if (mounted) setState(() => _uploadedDocName = 'Licence photo uploaded');
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Photo was not uploaded. Choose a JPEG or PNG under 2 MB and retry.')));
+    } finally { if (mounted) setState(() => _isUploadingDoc = false); }
+  }
+
   Future<void> _handleSubmitApplication() async {
     if (!_formKey.currentState!.validate()) {
       return;
@@ -68,14 +89,22 @@ class _DriverOnboardingScreenState
       return;
     }
 
+    String? expiryIso;
+    if (_expiryController.text.trim().isNotEmpty) {
+      try {
+        final date = DateFormat('dd/MM/yyyy').parseStrict(_expiryController.text.trim());
+        if (!date.isAfter(DateTime.now())) throw const FormatException();
+        expiryIso = date.toIso8601String();
+      } catch (_) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enter a future expiry date in DD/MM/YYYY format.')));
+        return;
+      }
+    }
     final success = await ref
         .read(profileProvider.notifier)
         .submitDriverApplication(
           licenseNumber: _licenseController.text.trim().toUpperCase(),
-          licenseDocUrl:
-              _uploadedDocName != null
-                  ? 'https://cdn.sahyan.internal/dl/${_licenseController.text.trim().toUpperCase()}.pdf'
-                  : null,
+          licenseExpiryDate: expiryIso,
         );
 
     if (!mounted) return;
@@ -434,7 +463,7 @@ class _DriverOnboardingScreenState
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Your personal identity information is strictly protected under the DPDP Act. It is only visible to confirmed passengers on scheduled journeys.',
+                  'Submit details for administrative review. Upload only your own document and check that the photo is readable.',
                   style: AppTypography.caption.copyWith(
                     color: AppColors.deepForest,
                     height: 1.4,
@@ -546,19 +575,19 @@ class _DriverOnboardingScreenState
         ),
         const SizedBox(height: 16),
         Text(
-          'Document Format',
+          'Licence format',
           style: AppTypography.caption.copyWith(
             fontWeight: FontWeight.w600,
             color: AppColors.textPrimary,
           ),
         ),
         const SizedBox(height: 8),
-        Row(
+          Wrap(
+            spacing: 10,
+            runSpacing: 8,
           children: [
             _buildDocTypeChip('Smart Card DL'),
-            const SizedBox(width: 10),
             _buildDocTypeChip('mParivahan Digital'),
-            const SizedBox(width: 10),
             _buildDocTypeChip('DigiLocker QR'),
           ],
         ),
@@ -589,7 +618,7 @@ class _DriverOnboardingScreenState
               ),
               const SizedBox(height: 8),
               Text(
-                _uploadedDocName ?? 'Licence Document / Photo Submission',
+                _uploadedDocName ?? 'Licence photo (JPEG or PNG, up to 2 MB)',
                 style: AppTypography.bodyMedium.copyWith(
                   fontWeight: FontWeight.w600,
                   color: AppColors.textPrimary,
@@ -598,7 +627,7 @@ class _DriverOnboardingScreenState
               ),
               const SizedBox(height: 4),
               Text(
-                'Upload a clear PDF or photo of your driving licence card.',
+                'Upload a clear JPEG or PNG licence photo. PDF uploads are not supported.',
                 style: AppTypography.caption.copyWith(
                   color: AppColors.textSecondary,
                 ),
@@ -613,23 +642,12 @@ class _DriverOnboardingScreenState
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
-                onPressed: () {
-                  setState(() {
-                    _uploadedDocName =
-                        'DL_${_licenseController.text.trim().replaceAll(' ', '_')}.pdf';
-                  });
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Driving licence document attached.'),
-                      backgroundColor: AppColors.primaryForest,
-                    ),
-                  );
-                },
+                onPressed: _isUploadingDoc ? null : _pickLicencePhoto,
                 icon: const Icon(Icons.attach_file_rounded, size: 16),
                 label: Text(
                   _uploadedDocName != null
-                      ? 'Replace Document'
-                      : 'Attach Document',
+                      ? 'Replace licence photo'
+                      : 'Choose licence photo',
                 ),
               ),
             ],

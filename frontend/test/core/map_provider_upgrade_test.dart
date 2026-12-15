@@ -173,7 +173,7 @@ void main() {
       expect(find.text('Highway Corridor Active'), findsOneWidget);
       expect(find.text('Rajkot'), findsOneWidget);
       expect(find.text('Ahmedabad'), findsOneWidget);
-      expect(find.text('Start Navigation'), findsOneWidget);
+      expect(find.text('Start Navigation'), findsNothing);
     });
 
     test('CARTO API Key configuration updates runtime URLs and providers', () {

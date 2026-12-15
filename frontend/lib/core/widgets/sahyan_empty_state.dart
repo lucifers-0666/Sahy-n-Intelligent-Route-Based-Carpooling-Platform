@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../app/theme/app_colors.dart';
 import '../../app/theme/app_spacing.dart';
+import '../../app/theme/app_theme.dart';
 import '../../app/theme/app_typography.dart';
 import 'sahyan_button.dart';
 
@@ -28,6 +28,8 @@ class SahyanEmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.sahyanTokens;
+    final isDark = context.isDark;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(
@@ -42,15 +44,15 @@ class SahyanEmptyState extends StatelessWidget {
             Container(
               width: iconSize + 36,
               height: iconSize + 36,
-              decoration: const BoxDecoration(
-                color: AppColors.softForest,
+              decoration: BoxDecoration(
+                color: isDark ? tokens.surfaceHigh : AppColors.lightElevated,
                 shape: BoxShape.circle,
               ),
               child: Center(
                 child: Icon(
                   icon,
                   size: iconSize,
-                  color: AppColors.primaryForest,
+                  color: isDark ? tokens.mint : tokens.brand,
                 ),
               ),
             ),
@@ -58,7 +60,7 @@ class SahyanEmptyState extends StatelessWidget {
             Text(
               title,
               style: AppTypography.sectionHeader.copyWith(
-                color: AppColors.textPrimary,
+                color: tokens.ink,
                 fontWeight: FontWeight.w700,
               ),
               textAlign: TextAlign.center,

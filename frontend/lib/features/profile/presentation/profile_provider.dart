@@ -246,6 +246,7 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
   Future<bool> submitDriverApplication({
     required String licenseNumber,
     String? licenseDocUrl,
+    String? licenseExpiryDate,
     String? rcDocUrl,
     String? idDocUrl,
   }) async {
@@ -258,6 +259,7 @@ class ProfileNotifier extends StateNotifier<ProfileState> {
       await repository.submitDriverApplication(
         licenseNumber: licenseNumber,
         licenseDocUrl: licenseDocUrl,
+        licenseExpiryDate: licenseExpiryDate,
         rcDocUrl: rcDocUrl,
         idDocUrl: idDocUrl,
       );
