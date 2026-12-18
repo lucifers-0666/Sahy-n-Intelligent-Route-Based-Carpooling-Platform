@@ -98,8 +98,6 @@ flutter:
     - assets/icons/vehicles/motorcycle/
     - assets/icons/vehicles/scooter/
     - assets/icons/vehicles/electric_scooter/
-    - assets/icons/vehicles/bicycle/
-    - assets/icons/vehicles/electric_bicycle/
     - assets/icons/vehicles/auto_rickshaw/
     - assets/icons/vehicles/electric_auto_rickshaw/
     - assets/icons/vehicles/van/

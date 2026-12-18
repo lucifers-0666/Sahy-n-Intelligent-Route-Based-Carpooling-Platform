@@ -10,50 +10,58 @@ const User = require('../src/models/User');
 
 async function ensureAdmin() {
   try {
+    if (process.env.NODE_ENV === 'production' && !process.argv.includes('--force-prod')) {
+      console.error('[Admin Setup] Refusing to run in production without --force-prod.');
+      process.exit(1);
+    }
+
+    const adminEmail = (process.env.DEV_ADMIN_EMAIL || '').toLowerCase().trim();
+    const plainPassword = process.env.DEV_ADMIN_PASSWORD || '';
+    if (!adminEmail || !plainPassword) {
+      console.error(
+        '[Admin Setup] DEV_ADMIN_EMAIL and DEV_ADMIN_PASSWORD must be set in backend/.env or environment.'
+      );
+      process.exit(1);
+    }
+
     console.log('[Admin Setup] Connecting to MongoDB...');
-    await mongoose.connect(process.env.MONGODB_URI);
+    await mongoose.connect(process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/sahyan');
     console.log('[Admin Setup] Connected to MongoDB.');
 
-    const adminEmail = 'admin@sahyan.app';
-    const plainPassword = 'AdminPassword123!';
-
+    const shouldReset = process.argv.includes('--reset');
     let admin = await User.findOne({ email: adminEmail }).select('+password');
 
     if (!admin) {
-      console.log('[Admin Setup] Creating root admin user...');
+      console.log('[Admin Setup] Creating root Super Admin user...');
       admin = await User.create({
         name: 'Sahyān SuperAdmin',
         email: adminEmail,
-        phone: '+919999988888',
+        phone: process.env.DEV_ADMIN_PHONE || '+919999988888',
         password: plainPassword,
-        role: 'admin',
+        role: 'super_admin',
         city: 'Ahmedabad',
         isVerified: true,
+        accountStatus: 'active',
         capabilities: { canRide: true, canDrive: true },
       });
-      console.log('[Admin Setup] Admin user created successfully with ID:', admin._id);
-    } else {
-      console.log('[Admin Setup] Admin user already exists. Updating credentials and role...');
-      admin.name = 'Sahyān SuperAdmin';
-      admin.role = 'admin';
+      console.log('[Admin Setup] Super Admin created with ID:', admin._id);
+    } else if (shouldReset) {
+      console.log('[Admin Setup] --reset passed; updating password for existing admin:', adminEmail);
+      admin.password = plainPassword;
       admin.isVerified = true;
-      admin.password = plainPassword; // Triggers pre-save bcrypt hook
       await admin.save();
-      console.log('[Admin Setup] Admin user credentials reset successfully.');
+      console.log('[Admin Setup] Password updated; existing role/permissions preserved:', admin.role);
+    } else {
+      console.log(
+        `[Admin Setup] Admin user ${adminEmail} already exists (role: ${admin.role}). Preserving existing credentials and permissions. Pass --reset to rotate password.`
+      );
     }
-
-    console.log('\n--- ADMIN CREDENTIALS ---');
-    console.log('Email:    ' + adminEmail);
-    console.log('Password: ' + plainPassword);
-    console.log('Role:     ' + admin.role);
-    console.log('Status:   Active & Verified');
-    console.log('-------------------------\n');
 
     await mongoose.disconnect();
     console.log('[Admin Setup] Done.');
     process.exit(0);
   } catch (err) {
-    console.error('[Admin Setup] Error:', err);
+    console.error('[Admin Setup] Error:', err.message);
     process.exit(1);
   }
 }

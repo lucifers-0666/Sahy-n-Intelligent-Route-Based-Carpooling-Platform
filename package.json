@@ -1,0 +1,18 @@
+{
+  "name": "sahyan-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sahyān — Intelligent Route-Based Carpooling Platform (Unified Workspace Scripts)",
+  "scripts": {
+    "start": "node scripts/dev-all.js",
+    "dev": "node scripts/dev-all.js",
+    "dev:web": "node scripts/dev-all.js --web",
+    "dev:panels": "node scripts/dev-all.js --panels",
+    "backend": "npm --prefix backend run dev",
+    "admin": "npm --prefix admin-web run dev",
+    "frontend": "powershell -ExecutionPolicy Bypass -File scripts/run_frontend.ps1",
+    "frontend:web": "powershell -ExecutionPolicy Bypass -File scripts/run_frontend.ps1 -d chrome",
+    "install:all": "npm --prefix backend install && npm --prefix admin-web install && powershell -ExecutionPolicy Bypass -Command \"if (-not (Test-Path 'S:\\frontend')) { subst S: (Get-Location).Path }; Set-Location 'S:\\frontend'; flutter pub get\"",
+    "test": "npm --prefix backend test && npm --prefix admin-web run lint && npm --prefix admin-web run build"
+  }
+}

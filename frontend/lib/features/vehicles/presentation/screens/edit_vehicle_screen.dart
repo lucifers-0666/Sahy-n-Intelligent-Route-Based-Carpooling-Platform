@@ -131,6 +131,7 @@ class _EditVehicleScreenState extends ConsumerState<EditVehicleScreen> {
           ),
           child: Form(
             key: _formKey,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

@@ -114,7 +114,9 @@ exports.createOrder = async (req, res) => {
       paymentMethod: validMethod,
       isSandbox: isSandbox,
       gatewayOrderId: serverOrderId,
-      idempotencyKey: idempotencyKey ? idempotencyKey.trim() : null,
+      ...(idempotencyKey && typeof idempotencyKey === 'string' && idempotencyKey.trim()
+        ? { idempotencyKey: idempotencyKey.trim() }
+        : {}),
       status: 'pending',
       payoutStatus: 'none',
       metadata: {

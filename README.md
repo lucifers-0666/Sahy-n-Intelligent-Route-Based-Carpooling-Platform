@@ -1,7 +1,8 @@
 # Sahyān (सह्यान) — Intelligent Route-Based Carpooling Platform
 
-[![Backend Test Suite](https://img.shields.io/badge/Backend%20Tests-299%20Passed-0B5D4B?style=flat-square&logo=node.js)](backend/)
-[![Frontend Test Suite](https://img.shields.io/badge/Frontend%20Tests-496%20Passed-0B5D4B?style=flat-square&logo=flutter)](frontend/)
+[![Backend Test Suite](https://img.shields.io/badge/Backend%20Tests-325%20Passed-0B5D4B?style=flat-square&logo=node.js)](backend/)
+[![Frontend Test Suite](https://img.shields.io/badge/Frontend%20Tests-649%20Passed-0B5D4B?style=flat-square&logo=flutter)](frontend/)
+[![Admin UI Tests](https://img.shields.io/badge/Admin%20Playwright-16%20Passed-0B5D4B?style=flat-square&logo=playwright)](admin-web/)
 [![Dart Analyzer](https://img.shields.io/badge/Dart%20Analyzer-0%20Issues-brightgreen?style=flat-square&logo=dart)](frontend/)
 [![Architecture](https://img.shields.io/badge/Architecture-REST%20%2B%20Socket.IO%20%2B%20OSRM-0B5D4B?style=flat-square)](docs/LOCATION_SETUP.md)
 
@@ -17,7 +18,7 @@ Sahyān (सह्यान) is a route-based peer-to-peer carpooling platform c
 - Atomic Seat Inventory: MongoDB transaction-managed booking allocations preventing overbooking and race conditions during concurrent seat requests.
 - Payment Sandbox Simulation: Academic contribution checkout splitting base ride contribution, platform trust fee, and FASTag toll allocation with automated driver escrow settlement upon trip completion.
 - Digital Boarding Pass: 4-digit cryptographically verified PIN handshake between passenger and driver before trip departure.
-- Safety Center and Emergency Response: Direct phone dialer launcher for National Emergency (112) and trusted emergency contacts, plus shareable live journey tracking links.
+- Safety Center and Emergency Response: Direct phone dialer launcher for National Emergency (112) and trusted emergency contacts, plus ride-scoped SOS incident persistence to the Admin Safety Center.
 - In-App Contextual Messaging and Reviews: Ride-authorized direct communication channels and bilateral post-trip ratings.
 - Web Admin Moderation Dashboard: Operations portal for driver document verification, ride auditing, and user moderation.
 
@@ -68,7 +69,7 @@ Sahyān_MCA_APP/
 │   │   ├── routes/            # REST API v1 route definitions
 │   │   ├── services/          # Route Match Engine, OSRM, Nominatim, OTP, Email, FCM & Socket.IO
 │   │   └── utils/             # Polyline & Geometric algorithms
-│   └── test/                  # 299 Automated Unit & Integration Tests
+│   └── test/                  # 325 Automated Unit & Integration Tests
 │
 ├── frontend/                  # Flutter Cross-Platform Mobile & Web Application
 │   ├── lib/
@@ -115,7 +116,7 @@ npm install
 cp .env.example .env
 npm run dev
 
-# Run all 299 automated backend tests
+# Run all 325 automated backend tests
 npm test
 ```
 
@@ -127,7 +128,7 @@ flutter pub get
 # Verify zero analyzer warnings
 dart analyze lib
 
-# Run all 496 frontend unit, widget, and responsive tests
+# Run all 649 frontend unit, widget, and responsive tests
 flutter test
 
 # Build Android Debug APK
@@ -141,18 +142,20 @@ npm install
 npm run dev
 ```
 - Opens at `http://localhost:3000` (proxies `/api` and `/socket.io` to `http://127.0.0.1:5000`).
-- In local development, if no admin exists in MongoDB, `backend/src/config/db.js` automatically seeds a verified Super Admin (`admin@sahyan.app` / `Admin@123456`, configurable via `DEV_ADMIN_EMAIL` and `DEV_ADMIN_PASSWORD`).
+- **Database Fallback**: Ephemeral in-memory MongoDB fallback is disabled by default (`ALLOW_IN_MEMORY_DB_FALLBACK=false`). In local non-production development without a persistent MongoDB instance, set `ALLOW_IN_MEMORY_DB_FALLBACK=true` explicitly in `backend/.env`.
+- **Admin Initialization**: Automatic admin seeding is disabled by default. To bootstrap an initial Super Admin in `development`, either set `AUTO_SEED_DEV_ADMIN=true`, `DEV_ADMIN_EMAIL`, and `DEV_ADMIN_PASSWORD` in `backend/.env`, or run `node scripts/ensure_admin.js` from `backend/`.
 
 ---
 
 ## Verification and Test Summary
 
-- Backend Test Suite (`npm test`): 299 Passed / 0 Failed (isolated `mongodb-memory-server` and mocked Firebase Admin in test env)
-- Frontend Test Suite (`flutter test`): 496 Passed / 0 Failed
-- Dart Analyzer (`dart analyze`): 0 Issues Found
+- Backend Test Suite (`npm test`): 325 Passed / 0 Failed (isolated `mongodb-memory-server` / `MongoMemoryReplSet` and mocked Firebase Admin in test env)
+- Frontend Test Suite (`flutter test`): 649 Passed / 0 Failed (includes Light/Dark/System theme & onboarding coverage)
+- Dart Analyzer (`flutter analyze`): 0 Issues Found
+- Admin Web UI (`npm run test:ui`): 16 Passed / 0 Failed (Playwright responsive & RBAC UI suite)
 - Admin Web (`npm run lint` & `npm run build`): TypeScript check and Vite production bundle passed with 0 errors
 - Production Map Architecture: FlutterMap + OpenStreetMap + OSRM + Nominatim (Zero Google Maps dependencies)
-- Official Branding: SVG single source of truth (sahyan_symbol.svg, sahyan_logo_primary.svg) rendered via flutter_svg
+- Official Branding: SVG single source of truth (`sahyan_symbol.svg`, `sahyan_logo_primary.svg`) rendered via `flutter_svg`
 
 ## Operational Mode & External Dependencies Disclosure
 

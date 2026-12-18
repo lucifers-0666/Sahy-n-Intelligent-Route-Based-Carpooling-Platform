@@ -182,6 +182,13 @@ const rideSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    activeBreak: {
+      isOnBreak: { type: Boolean, default: false },
+      reason: { type: String, trim: true, maxlength: 120, default: '' },
+      locationName: { type: String, trim: true, maxlength: 120, default: '' },
+      startedAt: { type: Date, default: null },
+      endedAt: { type: Date, default: null },
+    },
     notes: {
       type: String,
       trim: true,

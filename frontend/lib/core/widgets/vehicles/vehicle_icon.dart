@@ -84,13 +84,20 @@ class VehicleIcon extends StatelessWidget {
               width: isSelected ? 1.5 : 1.0,
             ),
           ),
-          padding: EdgeInsets.all(width * 0.18),
-          child: CustomPaint(
-            size: Size(width, height),
-            painter: VehicleIllustrationPainter(
-              type: type,
-              primaryColor: effectiveColor,
-              isSelected: false,
+          padding: EdgeInsets.all(width * 0.14),
+          child: Image.asset(
+            VehicleAssets.uiAssetPath(type),
+            width: width,
+            height: height,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+            errorBuilder: (context, error, stackTrace) => CustomPaint(
+              size: Size(width, height),
+              painter: VehicleIllustrationPainter(
+                type: type,
+                primaryColor: effectiveColor,
+                isSelected: false,
+              ),
             ),
           ),
         );
@@ -110,12 +117,23 @@ class VehicleIcon extends StatelessWidget {
 
       case VehicleIconVariant.illustration:
         return RepaintBoundary(
-          child: CustomPaint(
-            size: Size(width, height),
-            painter: VehicleIllustrationPainter(
-              type: type,
-              primaryColor: effectiveColor,
-              isSelected: isSelected,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: Image.asset(
+              VehicleAssets.uiAssetPath(type),
+              width: width,
+              height: height,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              errorBuilder: (context, error, stackTrace) => CustomPaint(
+                size: Size(width, height),
+                painter: VehicleIllustrationPainter(
+                  type: type,
+                  primaryColor: effectiveColor,
+                  isSelected: isSelected,
+                ),
+              ),
             ),
           ),
         );

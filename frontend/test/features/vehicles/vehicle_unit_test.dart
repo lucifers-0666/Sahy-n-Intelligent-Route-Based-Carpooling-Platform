@@ -9,8 +9,8 @@ import 'package:sahyan/features/vehicles/domain/vehicle_type.dart';
 
 void main() {
   group('Vehicle Taxonomy and Domain Model Tests', () {
-    test('Verify all 19 vehicle categories exist', () {
-      expect(VehicleType.values.length, 19);
+    test('Verify all 17 vehicle categories exist', () {
+      expect(VehicleType.values.length, 17);
 
       // Cars (7)
       expect(VehicleType.values.contains(VehicleType.sedan), true);
@@ -21,12 +21,10 @@ void main() {
       expect(VehicleType.values.contains(VehicleType.luxurySedan), true);
       expect(VehicleType.values.contains(VehicleType.electricCar), true);
 
-      // Two-wheelers (5)
+      // Two-wheelers (3)
       expect(VehicleType.values.contains(VehicleType.motorcycle), true);
       expect(VehicleType.values.contains(VehicleType.scooter), true);
       expect(VehicleType.values.contains(VehicleType.electricScooter), true);
-      expect(VehicleType.values.contains(VehicleType.bicycle), true);
-      expect(VehicleType.values.contains(VehicleType.electricBicycle), true);
 
       // Three-wheelers (2)
       expect(VehicleType.values.contains(VehicleType.autoRickshaw), true);
@@ -50,7 +48,6 @@ void main() {
     test('Verify electric vehicle detection', () {
       expect(VehicleType.electricCar.isElectric, true);
       expect(VehicleType.electricScooter.isElectric, true);
-      expect(VehicleType.electricBicycle.isElectric, true);
       expect(VehicleType.electricAutoRickshaw.isElectric, true);
       expect(VehicleType.sedan.isElectric, false);
       expect(VehicleType.motorcycle.isElectric, false);

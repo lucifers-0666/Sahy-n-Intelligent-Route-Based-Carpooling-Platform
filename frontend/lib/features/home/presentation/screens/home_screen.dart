@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../app/config/app_region.dart';
-import '../../../../app/theme/app_colors.dart';
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/location/data/providers/geolocator_provider.dart';
 import '../../../../core/location/domain/gps_provider.dart';
@@ -780,11 +779,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ),
                   ),
                   const SizedBox(width: 12),
-                  Icon(
-                    Icons.alt_route_rounded,
-                    size: 48,
-                    color: primaryAccent,
-                  ),
+                  Icon(Icons.alt_route_rounded, size: 48, color: primaryAccent),
                 ],
               ),
             ),
@@ -873,30 +868,27 @@ class _ActiveJourneyCard extends StatelessWidget {
         ? 'Active Route'
         : (booking!.status == BookingStatus.accepted ? 'Confirmed' : 'Pending');
 
-    final tokens = context.sahyanTokens;
-    final primaryAccent = context.isDark ? tokens.mint : tokens.brand;
-
     return BentoContainer(
       onTap: onTap,
       padding: const EdgeInsets.all(16),
       borderRadius: BorderRadius.circular(18),
       borderSide: BorderSide(
-        color: tokens.border,
+        color: AppColors.softMint.withValues(alpha: 0.6),
         width: 0.8,
       ),
-      color: tokens.card,
+      color: AppColors.lightSurface,
       child: Row(
         children: [
           Container(
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: tokens.surfaceHigh,
+              color: AppColors.deepEmerald,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(
+            child: const Icon(
               Icons.directions_car_filled_rounded,
-              color: primaryAccent,
+              color: AppColors.softMint,
               size: 22,
             ),
           ),
@@ -907,17 +899,13 @@ class _ActiveJourneyCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Flexible(
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Plus Jakarta Sans',
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: primaryAccent,
-                        ),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        fontFamily: 'Plus Jakarta Sans',
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.deepEmerald,
                       ),
                     ),
                     const SizedBox(width: 6),
@@ -927,16 +915,16 @@ class _ActiveJourneyCard extends StatelessWidget {
                         vertical: 1.5,
                       ),
                       decoration: BoxDecoration(
-                        color: tokens.surfaceHigh,
+                        color: AppColors.primaryLight,
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         statusText,
-                        style: TextStyle(
+                        style: const TextStyle(
                           fontFamily: 'Plus Jakarta Sans',
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
-                          color: primaryAccent,
+                          color: AppColors.deepEmerald,
                         ),
                       ),
                     ),
@@ -945,11 +933,11 @@ class _ActiveJourneyCard extends StatelessWidget {
                 const SizedBox(height: 3),
                 Text(
                   '$origin → $dest',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontFamily: 'Plus Jakarta Sans',
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
-                    color: tokens.ink,
+                    color: AppColors.primaryText,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -958,9 +946,9 @@ class _ActiveJourneyCard extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          Icon(
+          const Icon(
             Icons.chevron_right_rounded,
-            color: primaryAccent,
+            color: AppColors.deepEmerald,
             size: 20,
           ),
         ],

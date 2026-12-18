@@ -11,6 +11,7 @@ const {
   startBoarding,
   startTrip,
   completeTrip,
+  manageRideBreak,
   calculateRoute,
   autocompletePlaces,
   searchRides,
@@ -44,6 +45,7 @@ router.get('/:id', getRideById);
 // Trip lifecycle management routes (Driver Only)
 router.patch('/:id/start-boarding', authenticate, startBoarding);
 router.patch('/:id/start', authenticate, startTrip);
+router.patch('/:id/break', authenticate, manageRideBreak);
 router.patch('/:id/complete', authenticate, completeTrip);
 router.patch('/:id/cancel', authenticate, cancelRide);
 

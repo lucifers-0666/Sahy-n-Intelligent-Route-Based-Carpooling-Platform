@@ -11,6 +11,7 @@ import 'package:sahyan/features/trip/presentation/widgets/rate_trip_sheet.dart';
 import 'package:sahyan/features/trip/presentation/widgets/sos_action_bottom_sheet.dart';
 import 'package:sahyan/shared/widgets/bento/bento_widgets.dart';
 import 'package:sahyan/core/localization/l10n_extension.dart';
+import 'package:sahyan/core/utils/formatters.dart';
 
 /// Design tokens for Bookings Hub & Digital Boarding Pass
 abstract class BookingsHubColors {
@@ -1202,7 +1203,9 @@ class DigitalBoardingPass extends StatelessWidget {
         : 'Vehicle details pending';
     final vehiclePlate =
         booking.ride?.vehicle.registrationNumber.isNotEmpty == true
-        ? booking.ride!.vehicle.registrationNumber
+        ? SahyanFormatters.formatVehicleReg(
+            booking.ride!.vehicle.registrationNumber,
+          )
         : 'Registration pending';
     final pinCode = booking.hasBoardingPin
         ? booking.securityPin
@@ -1331,48 +1334,54 @@ class DigitalBoardingPass extends StatelessWidget {
                       ),
                     );
 
-                    Widget buildStatusBadge() => Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: BookingsHubColors.softMint,
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color: BookingsHubColors.mintAccent.withValues(
-                            alpha: 0.4,
-                          ),
-                          width: 0.8,
+                    Widget buildStatusBadge() => AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      child: Container(
+                        key: ValueKey(booking.isPaid),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
                         ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(
-                              color: BookingsHubColors.mintAccent,
-                              shape: BoxShape.circle,
+                        decoration: BoxDecoration(
+                          color: BookingsHubColors.softMint,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: BookingsHubColors.mintAccent.withValues(
+                              alpha: 0.4,
                             ),
+                            width: 0.8,
                           ),
-                          const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              booking.isPaid
-                                  ? 'CONFIRMED & PAID'
-                                  : 'PAYMENT PENDING',
-                              style: TextStyle(
-                                fontFamily: 'Plus Jakarta Sans',
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.5,
-                                color: BookingsHubColors.pinePrimary,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: const BoxDecoration(
+                                color: BookingsHubColors.mintAccent,
+                                shape: BoxShape.circle,
                               ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                booking.isPaid
+                                    ? 'CONFIRMED & PAID'
+                                    : 'PAYMENT PENDING',
+                                style: TextStyle(
+                                  fontFamily: 'Plus Jakarta Sans',
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.5,
+                                  color: BookingsHubColors.pinePrimary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     );
 

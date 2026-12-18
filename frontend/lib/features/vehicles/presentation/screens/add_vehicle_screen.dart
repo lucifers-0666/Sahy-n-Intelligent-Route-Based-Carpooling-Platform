@@ -129,6 +129,7 @@ class _AddVehicleScreenState extends ConsumerState<AddVehicleScreen> {
           ),
           child: Form(
             key: _formKey,
+            autovalidateMode: AutovalidateMode.onUserInteraction,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

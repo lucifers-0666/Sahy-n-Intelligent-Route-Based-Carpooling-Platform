@@ -29,8 +29,6 @@ enum VehicleType {
   motorcycle,
   scooter,
   electricScooter,
-  bicycle,
-  electricBicycle,
 
   // Three-wheelers
   autoRickshaw,
@@ -67,10 +65,6 @@ extension VehicleTypeExtension on VehicleType {
         return 'scooter';
       case VehicleType.electricScooter:
         return 'electric_scooter';
-      case VehicleType.bicycle:
-        return 'bicycle';
-      case VehicleType.electricBicycle:
-        return 'electric_bicycle';
       case VehicleType.autoRickshaw:
         return 'auto_rickshaw';
       case VehicleType.electricAutoRickshaw:
@@ -110,10 +104,6 @@ extension VehicleTypeExtension on VehicleType {
         return 'Scooter';
       case VehicleType.electricScooter:
         return 'Electric Scooter';
-      case VehicleType.bicycle:
-        return 'Bicycle';
-      case VehicleType.electricBicycle:
-        return 'Electric Bicycle';
       case VehicleType.autoRickshaw:
         return 'Auto Rickshaw';
       case VehicleType.electricAutoRickshaw:
@@ -145,8 +135,6 @@ extension VehicleTypeExtension on VehicleType {
       case VehicleType.motorcycle:
       case VehicleType.scooter:
       case VehicleType.electricScooter:
-      case VehicleType.bicycle:
-      case VehicleType.electricBicycle:
         return VehicleCategoryGroup.twoWheeler;
 
       case VehicleType.autoRickshaw:
@@ -177,8 +165,6 @@ extension VehicleTypeExtension on VehicleType {
       case VehicleType.motorcycle:
       case VehicleType.scooter:
       case VehicleType.electricScooter:
-      case VehicleType.bicycle:
-      case VehicleType.electricBicycle:
         return 1;
       case VehicleType.autoRickshaw:
       case VehicleType.electricAutoRickshaw:
@@ -200,7 +186,6 @@ extension VehicleTypeExtension on VehicleType {
     switch (this) {
       case VehicleType.electricCar:
       case VehicleType.electricScooter:
-      case VehicleType.electricBicycle:
       case VehicleType.electricAutoRickshaw:
         return true;
       default:
@@ -253,14 +238,6 @@ extension VehicleTypeExtension on VehicleType {
       case 'electric_scooter':
       case 'ev_scooter':
         return VehicleType.electricScooter;
-      case 'bicycle':
-      case 'cycle':
-        return VehicleType.bicycle;
-      case 'electricbicycle':
-      case 'electric_bicycle':
-      case 'ev_bicycle':
-      case 'ebike':
-        return VehicleType.electricBicycle;
       case 'autorickshaw':
       case 'auto_rickshaw':
       case 'auto':

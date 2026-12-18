@@ -363,62 +363,10 @@ class VehicleIllustrationPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
 
-    final isBicycle =
-        type == VehicleType.bicycle || type == VehicleType.electricBicycle;
     final isScooter =
         type == VehicleType.scooter || type == VehicleType.electricScooter;
 
-    if (isBicycle) {
-      // Bicycle Diamond Frame
-      final frame = Path();
-      final bb = Offset(w * 0.46, groundY - 4); // bottom bracket
-      final seat = Offset(w * 0.40, h * 0.36); // seat post top
-      final handle = Offset(w * 0.66, h * 0.28); // headset top
-
-      frame.moveTo(rearWheelX, groundY);
-      frame.lineTo(bb.dx, bb.dy);
-      frame.lineTo(seat.dx, seat.dy);
-      frame.lineTo(rearWheelX, groundY); // rear triangle
-      frame.moveTo(bb.dx, bb.dy);
-      frame.lineTo(handle.dx, handle.dy);
-      frame.lineTo(frontWheelX, groundY); // front fork
-      frame.moveTo(seat.dx, seat.dy);
-      frame.lineTo(handle.dx, handle.dy); // top tube
-
-      canvas.drawPath(frame, strokePaint..strokeWidth = 3.5);
-
-      // Handlebar
-      canvas.drawLine(
-        Offset(handle.dx - 8, handle.dy - 6),
-        Offset(handle.dx + 8, handle.dy - 6),
-        strokePaint..strokeWidth = 4,
-      );
-
-      // Saddle
-      final saddlePaint = Paint()..color = const Color(0xFF1F2937);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-            center: Offset(seat.dx, seat.dy - 6),
-            width: 22,
-            height: 7,
-          ),
-          const Radius.circular(3),
-        ),
-        saddlePaint,
-      );
-
-      // Battery pack for e-bicycle
-      if (type == VehicleType.electricBicycle) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            Rect.fromLTWH(w * 0.46, h * 0.46, 16, 8),
-            const Radius.circular(2),
-          ),
-          accent,
-        );
-      }
-    } else if (isScooter) {
+    if (isScooter) {
       // Step-through scooter body
       final scooterPath = Path();
       scooterPath.moveTo(rearWheelX - 8, groundY - 6);

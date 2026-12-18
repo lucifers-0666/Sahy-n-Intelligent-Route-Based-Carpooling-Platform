@@ -724,6 +724,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     return Form(
       key: _step1FormKey,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1072,6 +1073,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     return Form(
       key: _step2FormKey,
+      autovalidateMode: AutovalidateMode.onUserInteraction,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

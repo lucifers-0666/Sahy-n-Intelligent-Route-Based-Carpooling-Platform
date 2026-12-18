@@ -6,6 +6,7 @@ import 'package:sahyan/app/providers/user_mode_provider.dart';
 import 'package:sahyan/core/localization/l10n_extension.dart';
 import 'package:sahyan/core/localization/sahyan_language_selector.dart';
 import 'package:sahyan/core/theme/app_theme_mode_provider.dart';
+import 'package:sahyan/core/utils/formatters.dart';
 import 'package:sahyan/core/widgets/design_system.dart';
 import 'package:sahyan/features/auth/presentation/auth_provider.dart';
 import 'package:sahyan/features/profile/presentation/profile_provider.dart';
@@ -15,13 +16,8 @@ import 'package:sahyan/shared/widgets/feedback/sahyan_logout_bottom_sheet.dart';
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
-  String _maskLicence(String licence) {
-    final trimmed = licence.trim();
-    if (trimmed.isEmpty) return 'Not submitted';
-    if (trimmed.length <= 6)
-      return '••••${trimmed.substring(trimmed.length - 2)}';
-    return '${trimmed.substring(0, 4)}••••${trimmed.substring(trimmed.length - 4)}';
-  }
+  String _maskLicence(String licence) =>
+      SahyanFormatters.formatLicenceMasked(licence);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -81,19 +77,31 @@ class ProfileScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 12),
 
-                    // 2. Conditional Role / Driver Status Banner
-                    _DriverStatusBanner(
-                      user: user,
-                      isDriverMode: userModeState.isDriverMode,
-                      onToggleMode: () => ref
-                          .read(userModeProvider.notifier)
-                          .setOperationalMode(
-                            userModeState.isDriverMode
-                                ? OperationalMode.rider
-                                : OperationalMode.driver,
-                          ),
-                      onOpenOnboarding: () =>
-                          context.push('/driver-onboarding'),
+                    // 2. Conditional Role / Driver Status Banner (animated for change awareness)
+                    AnimatedSwitcher(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 220),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeInCubic,
+                      child: KeyedSubtree(
+                        key: ValueKey(
+                          'banner-${userModeState.isDriverMode}-${user.driverOnboardingStatus}',
+                        ),
+                        child: _DriverStatusBanner(
+                          user: user,
+                          isDriverMode: userModeState.isDriverMode,
+                          onToggleMode: () => ref
+                              .read(userModeProvider.notifier)
+                              .setOperationalMode(
+                                userModeState.isDriverMode
+                                    ? OperationalMode.rider
+                                    : OperationalMode.driver,
+                              ),
+                          onOpenOnboarding: () =>
+                              context.push('/driver-onboarding'),
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 20),
 
@@ -109,7 +117,7 @@ class ProfileScreen extends ConsumerWidget {
                             title: 'Personal information',
                             subtitle: user.email.isNotEmpty
                                 ? user.email
-                                : user.phone,
+                                : SahyanFormatters.formatPhone(user.phone),
                             onTap: () => context.push('/personal-details'),
                           ),
                           Divider(height: 1, color: tokens.border),
@@ -251,29 +259,63 @@ class ProfileScreen extends ConsumerWidget {
                             title: 'Safety center',
                             onTap: () => context.push('/safety-center'),
                           ),
-                          Divider(height: 1, color: tokens.border),
-                          _ProfileRow(
-                            icon: Icons.contact_phone_outlined,
-                            title: 'Emergency contacts',
-                            onTap: () => context.push('/emergency-contacts'),
-                          ),
-                          Divider(height: 1, color: tokens.border),
                           _ProfileRow(
                             icon: Icons.support_agent_outlined,
                             title: 'Help & support',
                             onTap: () => context.push('/help-support'),
                           ),
                           Divider(height: 1, color: tokens.border),
-                          _ProfileRow(
-                            icon: Icons.lock_outline_rounded,
-                            title: 'Privacy & security',
-                            onTap: () => context.push('/privacy-permissions'),
-                          ),
-                          Divider(height: 1, color: tokens.border),
-                          _ProfileRow(
-                            icon: Icons.star_outline_rounded,
-                            title: 'Reviews & ratings',
-                            onTap: () => context.push('/reviews'),
+                          Theme(
+                            data: Theme.of(context).copyWith(
+                              dividerColor: Colors.transparent,
+                            ),
+                            child: ExpansionTile(
+                              tilePadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 2,
+                              ),
+                              childrenPadding: EdgeInsets.zero,
+                              leading: Icon(
+                                Icons.tune_rounded,
+                                size: 20,
+                                color: accent,
+                              ),
+                              title: Text(
+                                'More safety & privacy',
+                                style: AppTypography.bodyMedium.copyWith(
+                                  color: tokens.ink,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                'Emergency contacts, privacy, reviews',
+                                style: AppTypography.caption.copyWith(
+                                  color: tokens.muted,
+                                ),
+                              ),
+                              children: [
+                                Divider(height: 1, color: tokens.border),
+                                _ProfileRow(
+                                  icon: Icons.contact_phone_outlined,
+                                  title: 'Emergency contacts',
+                                  onTap: () =>
+                                      context.push('/emergency-contacts'),
+                                ),
+                                Divider(height: 1, color: tokens.border),
+                                _ProfileRow(
+                                  icon: Icons.lock_outline_rounded,
+                                  title: 'Privacy & security',
+                                  onTap: () =>
+                                      context.push('/privacy-permissions'),
+                                ),
+                                Divider(height: 1, color: tokens.border),
+                                _ProfileRow(
+                                  icon: Icons.star_outline_rounded,
+                                  title: 'Reviews & ratings',
+                                  onTap: () => context.push('/reviews'),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),

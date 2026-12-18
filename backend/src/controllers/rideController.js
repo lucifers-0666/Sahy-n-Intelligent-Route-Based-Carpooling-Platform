@@ -1811,6 +1811,92 @@ const getCorridors = async (req, res, next) => {
   }
 };
 
+/**
+ * @desc    Start or end a live rest/stopover break during an active trip (Driver Only)
+ * @route   PATCH /api/v1/rides/:id/break
+ * @access  Private (Driver of the ride)
+ */
+const manageRideBreak = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    const { action, reason = 'Rest / refreshment break', locationName = '' } = req.body || {};
+
+    if (!['start', 'end'].includes(action)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Action must be "start" or "end".',
+      });
+    }
+
+    const ride = await Ride.findById(id);
+    if (!ride) {
+      return res.status(404).json({ success: false, message: 'Ride not found.' });
+    }
+    if (ride.driver.toString() !== req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: 'Only the ride driver can manage in-trip breaks.',
+      });
+    }
+    if (ride.status !== 'active') {
+      return res.status(409).json({
+        success: false,
+        message: `Breaks can only be managed while the ride is active (current status: ${ride.status}).`,
+      });
+    }
+
+    const cleanReason = String(reason || 'Rest / refreshment break').trim().slice(0, 120);
+    const cleanLocation = String(locationName || '').trim().slice(0, 120);
+
+    let updatedRide;
+    if (action === 'start') {
+      if (ride.activeBreak?.isOnBreak) {
+        return res.status(409).json({
+          success: false,
+          message: 'A break is already active for this ride.',
+        });
+      }
+      const nextBreak = {
+        isOnBreak: true,
+        reason: cleanReason,
+        locationName: cleanLocation,
+        startedAt: new Date(),
+        endedAt: null,
+      };
+      const label = cleanLocation ? `${cleanReason} at ${cleanLocation}` : cleanReason;
+      updatedRide = await Ride.findByIdAndUpdate(
+        id,
+        { $set: { activeBreak: nextBreak }, $push: { breakDisclosures: label } },
+        { new: true }
+      );
+    } else {
+      if (!ride.activeBreak?.isOnBreak) {
+        return res.status(409).json({
+          success: false,
+          message: 'No active break to end for this ride.',
+        });
+      }
+      updatedRide = await Ride.findByIdAndUpdate(
+        id,
+        { $set: { 'activeBreak.isOnBreak': false, 'activeBreak.endedAt': new Date() } },
+        { new: true }
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: action === 'start' ? 'Ride break started.' : 'Ride resumed from break.',
+      data: {
+        rideId: updatedRide._id,
+        activeBreak: updatedRide.activeBreak,
+        breakDisclosures: updatedRide.breakDisclosures,
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 module.exports = {
   createRide,
   getRides,
@@ -1821,6 +1907,7 @@ module.exports = {
   startBoarding,
   startTrip,
   completeTrip,
+  manageRideBreak,
   calculateRoute,
   autocompletePlaces,
   searchRides,
